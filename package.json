@@ -1,0 +1,22 @@
+{
+  "name": "eco-buy",
+  "version": "1.0.0",
+  "description": "Sustainable marketplace backend for Eco-Buy",
+  "main": "Backend/server.js",
+  "scripts": {
+    "start": "node Backend/server.js",
+    "dev": "nodemon Backend/server.js",
+    "check": "node --check Backend/server.js && node --check Backend/controllers/authController.js && node --check Backend/controllers/productController.js && node --check Backend/controllers/orderController.js && node --check Backend/controllers/cartController.js && node --check Backend/controllers/carbonController.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.6.2",
+    "nodemon": "^3.1.14"
+  }
+}
