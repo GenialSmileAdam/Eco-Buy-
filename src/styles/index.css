@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Google Fonts (loaded in index.html too as backup) ───────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ── CSS Custom Properties ───────────────────────────────────────────────── */
+:root {
+  --eco-bg:      #F8F7F2;
+  --eco-white:   #FFFFFF;
+  --eco-primary: #2E7D32;
+  --eco-dark:    #1B5E20;
+  --eco-light:   #E8F5E9;
+  --eco-accent:  #66BB6A;
+  --eco-text:    #1B1B1B;
+  --eco-muted:   #6B7280;
+  --eco-border:  #E8E8E0;
+  --eco-card:    #F0F0E8;
+  --font-head: 'Inter', sans-serif;
+  --font-body: 'Inter', sans-serif;      
+}
+
+/* ── Reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--eco-bg);
+  color: var(--eco-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Custom Scrollbar ────────────────────────────────────────────────────── */
+::-webkit-scrollbar        { width: 5px; }
+::-webkit-scrollbar-track  { background: var(--eco-card); }
+::-webkit-scrollbar-thumb  { background: #A5D6A7; border-radius: 99px; }
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+@keyframes fadeUp   { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
+@keyframes fadeIn   { from { opacity:0; } to { opacity:1; } }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+
+.anim-fade-up  { animation: fadeUp 0.5s ease both; }
+.anim-fade-in  { animation: fadeIn 0.4s ease both; }
+.spin-slow     { animation: spinSlow 18s linear infinite; }
+.spin-slow-rev { animation: spinSlow 12s linear infinite reverse; }
+
+/* Stagger delays for list items */
+.delay-0 { animation-delay: 0ms;   }
+.delay-1 { animation-delay: 60ms;  }
+.delay-2 { animation-delay: 120ms; }
+.delay-3 { animation-delay: 180ms; }
+.delay-4 { animation-delay: 240ms; }
+.delay-5 { animation-delay: 300ms; }
+
+/* ── Dot-grid background texture ─────────────────────────────────────────── */
+.dot-grid       { background-image: radial-gradient(#2E7D32 1px, transparent 1px); background-size: 28px 28px; }
+.dot-grid-light { background-image: radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1px); background-size: 22px 22px; }
+
+/* ── Card hover lift ─────────────────────────────────────────────────────── */
+.card-hover { transition: transform 0.22s ease, box-shadow 0.22s ease; }
+.card-hover:hover { transform: translateY(-5px); box-shadow: 0 16px 42px rgba(46,125,50,0.14); }
+/* Also zoom the product image inside the card on hover */
+.card-hover:hover img { transform: scale(1.05); }
+
+/* ── Reusable button styles ──────────────────────────────────────────────── */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--eco-primary); color: #fff;
+  font-family: var(--font-body); font-weight: 700;
+  border: none; border-radius: 99px; cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+.btn-outline {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: transparent; color: var(--eco-primary);
+  font-family: var(--font-body); font-weight: 600;
+  border: 1.5px solid var(--eco-primary); border-radius: 99px; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-outline:hover { background: var(--eco-light); }
+
+/* ── Input base ──────────────────────────────────────────────────────────── */
+.eco-input {
+  font-family: var(--font-body); border: 1.5px solid var(--eco-border);
+  border-radius: 12px; background: var(--eco-white); color: var(--eco-text);
+  outline: none; transition: border-color 0.15s;
+}
+.eco-input:focus { border-color: var(--eco-accent); }
+
+/* ── Progress bar ────────────────────────────────────────────────────────── */
+.eco-bar      { background: #C8E6C9; border-radius: 99px; overflow: hidden; }
+.eco-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #1B5E20, #66BB6A); transition: width 1.1s cubic-bezier(.4,0,.2,1); }
+
+/* ── Section label ───────────────────────────────────────────────────────── */
+.section-label { font-family: var(--font-body); font-size: 11px; font-weight: 700; color: var(--eco-accent); text-transform: uppercase; letter-spacing: 2px; }
+
+/* ── Max-width container ─────────────────────────────────────────────────── */
+.page-section { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+/* ── Sticky sidebar ──────────────────────────────────────────────────────── */
+.sidebar-scroll { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow-y: auto; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Mobile-first approach
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Tablets and smaller phones */
+@media (max-width: 1024px) {
+  .page-section { padding: 0 20px; }
+}
+
+/* Mobile phones */
+@media (max-width: 768px) {
+  .page-section  { padding: 0 16px; }
+  .hide-mobile   { display: none !important; }
+
+  /* Stack two-column grids to single column */
+  .responsive-2col { grid-template-columns: 1fr !important; }
+
+  /* Reduce font sizes on mobile */
+  h1 { font-size: clamp(24px, 6vw, 40px) !important; }
+}
+
+/* Desktop only */
+@media (min-width: 769px) {
+  .hide-desktop { display: none !important; }
+}
+
+/* ── Product image zoom is handled by card-hover above ── */
