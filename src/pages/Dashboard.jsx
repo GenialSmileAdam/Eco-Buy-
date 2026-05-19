@@ -6,7 +6,7 @@ import {
   Sprout, Recycle, TreePine, Medal
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ORDERS, CARBON_CHART } from '../data/products';
+import { orderApi, authApi } from '../services/api';
 import { ECO_BADGES } from '../utils/constants';
 import { EcoRing } from '../components/common/EcoBadges';
 
@@ -42,9 +42,10 @@ function StatCard({ icon, value, label, sub, color='#2E7D32', bg='#E8F5E9' }) {
   );
 }
 
-function CarbonChart() {
+function CarbonChart({ data = [] }) {
   const [active, setActive] = useState(null);
-  const max = Math.max(...CARBON_CHART.map(d=>d.saved));
+  const chart = data.length ? data : [{ month: 'Jan', saved: 0 }];
+  const max = Math.max(...chart.map(d => d.saved));
   return (
     <div style={{ background:C.white, borderRadius:18, padding:'22px', border:`1.5px solid ${C.card}`, boxShadow:'0 2px 12px rgba(46,125,50,0.06)' }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
@@ -55,7 +56,7 @@ function CarbonChart() {
         <span style={{ fontFamily:F.h, fontWeight:800, fontSize:22, color:C.primary }}>18.6 kg total</span>
       </div>
       <div style={{ display:'flex', gap:10, alignItems:'flex-end', height:120 }}>
-        {CARBON_CHART.map((d,i)=>(
+        {chart.map((d,i)=>(
           <div key={d.month} style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:6 }}>
             <span style={{ fontFamily:F.b, fontSize:10, color:active===i?C.primary:C.muted, fontWeight:active===i?700:400 }}>{d.saved}</span>
             <div onMouseEnter={()=>setActive(i)} onMouseLeave={()=>setActive(null)} style={{ width:'100%', borderRadius:'6px 6px 0 0', background:active===i?C.primary:C.accent, transition:'background 0.15s', cursor:'pointer', height:`${(d.saved/max)*100}%`, minHeight:8 }} />
@@ -68,12 +69,46 @@ function CarbonChart() {
 }
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user: localUser, logout } = useAuth();
   const navigate = useNavigate();
   const [activeNav, setActiveNav] = useState('overview');
+  const [user, setUser] = useState(localUser);
+  const [orders, setOrders] = useState([]);
+  const [carbonChart, setCarbonChart] = useState([]);
 
-  useEffect(() => { if (!user) navigate('/login'); }, [user, navigate]);
-  if (!user) return null;
+  useEffect(() => { if (!localUser) navigate('/login'); }, [localUser, navigate]);
+  if (!localUser) return null;
+
+  useEffect(() => {
+    let mounted = true;
+    // refresh profile
+    authApi.profile()
+      .then(res => {
+        const u = res && (res.user || res);
+        if (!mounted) return;
+        if (u) setUser(u);
+      })
+      .catch(() => {});
+
+    orderApi.listMine()
+      .then(res => {
+        const list = (res && (res.orders || res.data)) || [];
+        if (!mounted) return;
+        setOrders(list);
+        // build a simple monthly carbon chart
+        const months = {};
+        list.forEach(o => {
+          const d = new Date(o.createdAt || o.date || null);
+          const month = d && !isNaN(d) ? d.toLocaleString('default',{month:'short'}) : 'Unknown';
+          months[month] = (months[month] || 0) + (o.totalCarbonFootprint || o.co2 || 0);
+        });
+        const chart = Object.keys(months).map(m => ({ month: m, saved: parseFloat((months[m]||0).toFixed(2)) }));
+        setCarbonChart(chart.length ? chart : [{ month: new Date().toLocaleString('default',{month:'short'}), saved: 0 }]);
+      })
+      .catch(() => {});
+
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <div style={{ background:C.bg, minHeight:'100vh' }}>
@@ -84,11 +119,11 @@ export default function Dashboard() {
           <div style={{ position:'sticky', top:80, display:'flex', flexDirection:'column', gap:8 }}>
             <div style={{ background:C.white, borderRadius:18, padding:'20px', border:`1.5px solid ${C.card}`, display:'flex', flexDirection:'column', alignItems:'center', gap:10, marginBottom:6 }}>
               <div style={{ width:56, height:56, borderRadius:'50%', background:C.light, color:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:F.h, fontWeight:800, fontSize:22 }}>
-                {user.avatar}
+                {localUser?.avatar || (localUser?.name||'')[0]}
               </div>
               <div style={{ textAlign:'center' }}>
-                <p style={{ fontFamily:F.b, fontWeight:700, fontSize:14, color:C.text, margin:'0 0 2px' }}>{user.name}</p>
-                <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{user.email}</p>
+                <p style={{ fontFamily:F.b, fontWeight:700, fontSize:14, color:C.text, margin:'0 0 2px' }}>{localUser?.name || user?.name}</p>
+                <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{localUser?.email || user?.email}</p>
               </div>
               <div style={{ background:C.light, borderRadius:99, padding:'4px 12px', display:'flex', alignItems:'center', gap:5 }}>
                 <Leaf size={12} color={C.primary} />
@@ -117,21 +152,21 @@ export default function Dashboard() {
             <div style={{ background:'linear-gradient(135deg,#1B5E20,#2E7D32)', borderRadius:20, padding:'24px 28px', color:'#fff', position:'relative', overflow:'hidden' }}>
               <div style={{ position:'absolute', top:-20, right:-20, width:120, height:120, borderRadius:'50%', background:'rgba(255,255,255,0.07)' }}/>
               <div style={{ position:'relative', zIndex:1 }}>
-                <p style={{ fontFamily:F.b, fontSize:13, opacity:.8, margin:'0 0 6px' }}>Welcome back, {user.name.split(' ')[0]}!</p>
+                <p style={{ fontFamily:F.b, fontSize:13, opacity:.8, margin:'0 0 6px' }}>Welcome back, {(localUser?.name||user?.name||'').split(' ')[0] || 'friend'}!</p>
                 <h1 style={{ fontFamily:F.h, fontWeight:800, fontSize:26, margin:'0 0 8px', color:'#fff' }}>Here's your sustainability overview</h1>
-                <p style={{ fontFamily:F.b, fontSize:13, opacity:.8, margin:0 }}>Member since {user.memberSince} · {user.totalOrders} eco orders placed</p>
+                <p style={{ fontFamily:F.b, fontSize:13, opacity:.8, margin:0 }}>Member since {localUser?.memberSince || (new Date(localUser?.createdAt || user?.createdAt || Date.now())).toLocaleDateString()} · {orders.length} eco orders placed</p>
               </div>
             </div>
 
             <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:14 }}>
-              <StatCard icon={<Wind size={20}/>} value={`${user.totalCO2Saved} kg`} label="CO₂ Saved" sub="+2.4 kg this month" />
-              <StatCard icon={<Package size={20}/>} value={user.totalOrders} label="Orders Completed" sub="+2 this month" color="#1565C0" bg="#E3F2FD" />
-              <StatCard icon={<Trophy size={20}/>} value={user.ecoBadges} label="Eco Badges" sub="Keep it up!" color="#F57F17" bg="#FFF8E1" />
-              <StatCard icon={<Wallet size={20}/>} value={`₦${user.totalSpent.toLocaleString('en-IN')}`} label="Spent on Eco Products" sub="+₦800 this month" />
+              <StatCard icon={<Wind size={20}/>} value={`${orders.reduce((s,o)=>s+(o.totalCarbonFootprint||0),0).toFixed(2)} kg`} label="CO₂ Saved" sub="This account" />
+              <StatCard icon={<Package size={20}/>} value={orders.length} label="Orders Completed" sub="Total" color="#1565C0" bg="#E3F2FD" />
+              <StatCard icon={<Trophy size={20}/>} value={ECO_BADGES.filter(b=>b.earned).length} label="Eco Badges" sub="Earned" color="#F57F17" bg="#FFF8E1" />
+              <StatCard icon={<Wallet size={20}/>} value={`₦${orders.reduce((s,o)=>s+(o.totalPrice||0),0).toLocaleString('en-IN')}`} label="Spent on Eco Products" sub="Total" />
             </div>
 
             <div style={{ display:'grid', gridTemplateColumns:'1fr 240px', gap:16 }}>
-              <CarbonChart />
+              <CarbonChart data={carbonChart} />
               <div style={{ background:C.white, borderRadius:18, padding:'22px', border:`1.5px solid ${C.card}`, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:14 }}>
                 <p style={{ fontFamily:F.b, fontWeight:700, fontSize:14, color:C.text, margin:0, textAlign:'center' }}>Your Eco Score</p>
                 <EcoRing grade="A+" size={96} />
@@ -171,18 +206,18 @@ export default function Dashboard() {
                 <button style={{ fontFamily:F.b, fontSize:12, fontWeight:600, color:C.primary, background:'none', border:'none', cursor:'pointer' }}>View all orders →</button>
               </div>
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                {ORDERS.map(order=>(
-                  <div key={order.id} style={{ display:'flex', alignItems:'center', gap:14, padding:'12px 14px', background:C.bg, borderRadius:12 }}>
+                {orders.map(order => (
+                  <div key={order._id || order.id} style={{ display:'flex', alignItems:'center', gap:14, padding:'12px 14px', background:C.bg, borderRadius:12 }}>
                     <div style={{ width:40, height:40, borderRadius:10, background:C.light, display:'flex', alignItems:'center', justifyContent:'center' }}>
                       <ShoppingBag size={18} color={C.primary} />
                     </div>
                     <div style={{ flex:1 }}>
-                      <p style={{ fontFamily:F.b, fontWeight:600, fontSize:13, color:C.text, margin:'0 0 2px' }}>{order.product}</p>
-                      <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{order.id} · {order.date}</p>
+                      <p style={{ fontFamily:F.b, fontWeight:600, fontSize:13, color:C.text, margin:'0 0 2px' }}>{order.products && order.products[0] && order.products[0].product && order.products[0].product.name ? order.products[0].product.name : `Order ${order._id ? order._id.slice(-6) : ''}`}</p>
+                      <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{order._id || order.id} · {new Date(order.createdAt || order.date || '').toLocaleDateString()}</p>
                     </div>
                     <div style={{ textAlign:'right' }}>
-                      <p style={{ fontFamily:F.h, fontWeight:700, fontSize:14, color:C.text, margin:'0 0 3px' }}>₦{order.price}</p>
-                      <span style={{ background:'#E8F5E9', color:'#2E7D32', fontFamily:F.b, fontSize:9, fontWeight:700, padding:'2px 8px', borderRadius:99 }}>{order.status}</span>
+                      <p style={{ fontFamily:F.h, fontWeight:700, fontSize:14, color:C.text, margin:'0 0 3px' }}>₦{(order.totalPrice || order.price || 0).toLocaleString()}</p>
+                      <span style={{ background:'#E8F5E9', color:'#2E7D32', fontFamily:F.b, fontSize:9, fontWeight:700, padding:'2px 8px', borderRadius:99 }}>{order.status || order.orderStatus || '—'}</span>
                     </div>
                   </div>
                 ))}

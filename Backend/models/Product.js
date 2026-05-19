@@ -87,14 +87,13 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-productSchema.pre("save", function attachCarbonScore(next) {
+productSchema.pre("save", function() {
   const carbon = calculateEcoScore(this);
   this.manufacturingEmission = carbon.manufacturingEmission;
   this.shippingEmission = carbon.shippingEmission;
   this.carbonFootprint = carbon.carbonFootprint;
   this.sustainabilityScore = carbon.sustainabilityScore;
   this.carbonLabel = carbon.carbonLabel;
-  next();
 });
 
 module.exports = mongoose.model("Product", productSchema);

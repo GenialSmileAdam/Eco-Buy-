@@ -4,7 +4,7 @@ import { Search, X, ChevronDown, ChevronRight, LayoutGrid, Rows3, ArrowUpDown, S
 import ProductCard from '../components/product/ProductCard';
 import SidebarFilter from '../components/filters/SidebarFilter';
 import { useCart } from '../context/CartContext';
-import { PRODUCTS } from '../data/products';
+import { productApi } from '../services/api';
 import { SORT_OPTIONS } from '../utils/constants';
 import { EcoScoreBadge } from '../components/common/EcoBadges';
 
@@ -76,12 +76,35 @@ export default function Shop() {
   const sortRef=useRef(null);
   const location=useLocation();
 
+  const [products, setProducts] = useState([]);
+  const [loadingApi, setLoadingApi] = useState(true);
+  const [apiError, setApiError] = useState('');
+
   // Read search query passed from Navbar search
   useEffect(()=>{
     if(location.state?.searchQuery){
       setSearch(location.state.searchQuery);
     }
   },[location.state]);
+
+  // Fetch products from backend API and normalize id
+  useEffect(() => {
+    let mounted = true;
+    setLoadingApi(true);
+    productApi.list()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res.data || []);
+        if (!mounted) return;
+        setProducts(list.map(p => ({ ...p, id: p.id ?? p._id })));
+        setLoadingApi(false);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setApiError(err.message || 'Failed to load products');
+        setLoadingApi(false);
+      });
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(()=>{
     const fn=e=>{ if(sortRef.current&&!sortRef.current.contains(e.target))setSortOpen(false); };
@@ -90,7 +113,7 @@ export default function Shop() {
   },[]);
 
   const filtered=useMemo(()=>{
-    let r=PRODUCTS;
+    let r=products;
     if(search.trim()){const q=search.toLowerCase();r=r.filter(p=>p.name.toLowerCase().includes(q)||p.category.toLowerCase().includes(q)||p.tag.toLowerCase().includes(q));}
     if(filters.categories.length)r=r.filter(p=>filters.categories.includes(p.category));
     if(filters.ecoScores.length)r=r.filter(p=>filters.ecoScores.includes(p.ecoScore));
@@ -108,7 +131,7 @@ export default function Shop() {
     }
   },[search,filters,sort]);
 
-  useEffect(()=>{setPage(1);},[search,filters,sort]);
+  useEffect(()=>{setPage(1);},[search,filters,sort,products]);
 
   const pages=Math.ceil(filtered.length/PER_PAGE);
   const paginated=filtered.slice((page-1)*PER_PAGE,page*PER_PAGE);
@@ -197,14 +220,16 @@ export default function Shop() {
             </div>
           )}
           <div style={{flex:1,minWidth:0}}>
-            {paginated.length===0?(
+            {loadingApi ? (
+              <div style={{padding:40, textAlign:'center'}}>Loading products…</div>
+            ) : paginated.length===0 ? (
               <div style={{display:'flex',flexDirection:'column',alignItems:'center',padding:'64px 24px',textAlign:'center',gap:16,background:C.white,borderRadius:20,border:`1.5px dashed ${C.border}`}}>
                 <span style={{fontSize:52}}>🌿</span>
                 <h3 style={{fontFamily:F.b,fontWeight:700,fontSize:18,color:C.text}}>No products found</h3>
                 <p style={{fontFamily:F.b,fontSize:13,color:C.muted,maxWidth:280}}>Try adjusting your filters or search query.</p>
                 <button onClick={()=>{setFilters(INIT_FILTERS);setSearch('');}} style={{padding:'10px 24px',borderRadius:99,background:C.primary,color:'#fff',border:'none',cursor:'pointer',fontFamily:F.b,fontSize:13,fontWeight:600}}>♻️ Clear Filters</button>
               </div>
-            ):(
+            ) : (
               <div style={view==='grid'?{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:16}:{display:'flex',flexDirection:'column',gap:12}}>
                 {view==='grid'?paginated.map((p,i)=><ProductCard key={p.id} product={p} delay={i*40}/>):paginated.map(p=><ListCard key={p.id} product={p}/>)}
               </div>

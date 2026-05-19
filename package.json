@@ -8,6 +8,7 @@
     "dev:frontend": "vite --host 0.0.0.0",
     "dev:backend": "nodemon Backend/server.js",
     "start": "node Backend/server.js",
+    "seed": "node seed.js",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "node --check Backend/server.js && node --check Backend/controllers/authController.js && node --check Backend/controllers/productController.js && node --check Backend/controllers/orderController.js && node --check Backend/controllers/cartController.js && node --check Backend/controllers/carbonController.js"

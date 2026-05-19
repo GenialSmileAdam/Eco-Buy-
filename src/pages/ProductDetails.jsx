@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, Heart, Check, Share2, Shield, Truck, RotateCcw, Star, Leaf, Package, Sparkles } from 'lucide-react';
-import { PRODUCTS } from '../data/products';
+import { productApi } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { EcoScoreBadge, CarbonBadge, EcoRing, SavingChip, StarRow } from '../components/common/EcoBadges';
 import ProductCard from '../components/product/ProductCard';
@@ -28,9 +28,10 @@ export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, toggleWishlist, isInCart, isWishlisted } = useCart();
-
-  const product = PRODUCTS.find(p => p.id === Number(id));
-  const related = PRODUCTS.filter(p => p.id !== Number(id) && p.category === product?.category).slice(0, 4);
+  const [product, setProduct] = useState(null);
+  const [related, setRelated] = useState([]);
+  const [loadingApi, setLoadingApi] = useState(true);
+  const [apiError, setApiError] = useState('');
 
   const [qty,        setQty]        = useState(1);
   const [activeTab,  setActiveTab]  = useState(0);
@@ -41,9 +42,46 @@ export default function ProductDetails() {
 
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
 
-  if (!product) return (
+  useEffect(() => {
+    let mounted = true;
+    setLoadingApi(true);
+    let fetchedProduct = null;
+    productApi.details(id)
+      .then((res) => {
+        const p = res && (res.product || res);
+        if (!mounted) return;
+        if (!p) {
+          setApiError('Product not found');
+          setLoadingApi(false);
+          return;
+        }
+        fetchedProduct = { ...p, id: p.id ?? p._id };
+        setProduct(fetchedProduct);
+        // fetch product list to compute related items
+        return productApi.list();
+      })
+      .then(listRes => {
+        if (!mounted) return;
+        const list = Array.isArray(listRes) ? listRes : (listRes.data || []);
+        const relatedList = list
+          .map(p => ({ ...p, id: p.id ?? p._id }))
+          .filter(p => fetchedProduct ? (p.id !== fetchedProduct.id && p.category === fetchedProduct.category) : false)
+          .slice(0, 4);
+        setRelated(relatedList);
+        setLoadingApi(false);
+      })
+      .catch(err => {
+        if (!mounted) return;
+        setApiError(err.message || 'Failed to load product');
+        setLoadingApi(false);
+      });
+    return () => { mounted = false; };
+  }, [id]);
+
+  if (loadingApi) return (<div style={{ padding:40, textAlign:'center' }}>Loading product…</div>);
+  if (apiError || !product) return (
     <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:'60vh', gap:16, textAlign:'center', padding:24 }}>
-      <h2 style={{ fontFamily:F.h, fontWeight:800, fontSize:26, color:C.text }}>Product not found</h2>
+      <h2 style={{ fontFamily:F.h, fontWeight:800, fontSize:26, color:C.text }}>{apiError || 'Product not found'}</h2>
       <Link to="/shop" style={{ padding:'11px 24px', background:C.primary, color:'#fff', borderRadius:99, fontFamily:F.b, fontSize:13, fontWeight:700, textDecoration:'none' }}>Back to Shop</Link>
     </div>
   );
