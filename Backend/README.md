@@ -11,6 +11,17 @@ npm install
 ```
 
 2. Create `.env` from `.env.example` and set your MongoDB Atlas URI.
+   Use the Atlas SRV format without a port number:
+
+```text
+mongodb+srv://username:password@cluster.mongodb.net/eco-buy
+```
+
+Do not use:
+
+```text
+mongodb+srv://username:password@cluster.mongodb.net:27017/eco-buy
+```
 
 3. Run the backend:
 
