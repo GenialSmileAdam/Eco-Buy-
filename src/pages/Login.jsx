@@ -36,10 +36,10 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Demo hint */}
+        {/* API hint */}
         <div style={{ background: C.light, borderRadius: 10, padding: '9px 14px', marginBottom: 22, display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ fontSize: 14 }}>💡</span>
-          <p style={{ fontFamily: F.b, fontSize: 11, color: C.primary, margin: 0 }}>Demo login: any email + 6+ character password</p>
+          <p style={{ fontFamily: F.b, fontSize: 11, color: C.primary, margin: 0 }}>Use an account created from the register page.</p>
         </div>
 
         {error && (

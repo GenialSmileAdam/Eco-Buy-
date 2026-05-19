@@ -1,12 +1,16 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  USER_STORAGE_KEY,
+  authApi,
+  clearAuthSession,
+  setAuthSession,
+} from '../services/api';
 
 const AuthContext = createContext(null);
 
 // Demo user — pretends to be a real Nigerian account for the school project
 const DEMO_USER = {
-  id: 1,
   name: 'Amara Obi',
-  email: 'amara@example.com',
   avatar: 'A',
   location: 'Lagos, Nigeria',
   memberSince: 'January 2024',
@@ -16,10 +20,16 @@ const DEMO_USER = {
   totalSpent: 87000, // in Naira
 };
 
+const enrichUser = (user) => ({
+  ...DEMO_USER,
+  ...user,
+  avatar: user?.name?.[0]?.toUpperCase() || DEMO_USER.avatar,
+});
+
 export function AuthProvider({ children }) {
   // Load saved user from localStorage so login persists on page refresh
   const [user,    setUser]    = useState(() => {
-    try { const s = localStorage.getItem('ecobuy_user'); return s ? JSON.parse(s) : null; }
+    try { const s = localStorage.getItem(USER_STORAGE_KEY); return s ? enrichUser(JSON.parse(s)) : null; }
     catch { return null; }
   });
   const [loading, setLoading] = useState(false);
@@ -28,42 +38,49 @@ export function AuthProvider({ children }) {
   // Save user to localStorage whenever it changes
   useEffect(() => {
     try {
-      if (user) localStorage.setItem('ecobuy_user', JSON.stringify(user));
-      else      localStorage.removeItem('ecobuy_user');
+      if (user) localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+      else      clearAuthSession();
     } catch { /* ignore storage errors */ }
   }, [user]);
 
-  // Simulate an API login call (any valid-looking email + 6+ char password works)
   const login = async (email, password) => {
     setLoading(true);
     setError('');
-    await new Promise(r => setTimeout(r, 800)); // fake network delay
-    if (email && password.length >= 6) {
-      setUser({ ...DEMO_USER, email });
+    try {
+      const data = await authApi.login({ email, password });
+      const nextUser = enrichUser(data.user);
+      setAuthSession({ token: data.token, user: nextUser });
+      setUser(nextUser);
       setLoading(false);
-      return true; // success
+      return true;
+    } catch (err) {
+      setError(err.message || 'Unable to sign in.');
+      setLoading(false);
+      return false;
     }
-    setError('Invalid credentials. Use any email + a password of 6+ characters.');
-    setLoading(false);
-    return false;
   };
 
-  // Simulate account creation
   const register = async (name, email, password) => {
     setLoading(true);
     setError('');
-    await new Promise(r => setTimeout(r, 900));
-    if (name && email && password.length >= 6) {
-      setUser({ ...DEMO_USER, name, email, avatar: name[0].toUpperCase() });
+    try {
+      const data = await authApi.register({ name, email, password });
+      const nextUser = enrichUser(data.user);
+      setAuthSession({ token: data.token, user: nextUser });
+      setUser(nextUser);
       setLoading(false);
       return true;
+    } catch (err) {
+      setError(err.message || 'Unable to create account.');
+      setLoading(false);
+      return false;
     }
-    setError('Please fill all fields. Password must be at least 6 characters.');
-    setLoading(false);
-    return false;
   };
 
-  const logout = () => setUser(null);
+  const logout = () => {
+    clearAuthSession();
+    setUser(null);
+  };
 
   return (
     <AuthContext.Provider value={{ user, loading, error, setError, login, register, logout }}>
