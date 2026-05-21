@@ -22,7 +22,7 @@ export default function Login() {
     const ok = await login(email, password);
     if (ok) {
       showToast('Welcome back! You are now signed in. 🌿');
-      navigate(location.state?.from || '/dashboard', { replace: true });
+      navigate(location.state?.from || '/shop', { replace: true });
     }
   };
 

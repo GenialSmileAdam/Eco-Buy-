@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Search, User, Menu, X, Leaf, Heart } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
@@ -10,46 +10,40 @@ export default function Navbar() {
   const { itemCount }    = useCart();
   const { user, logout } = useAuth();
   const { showToast }    = useToast();
+  const location         = useLocation();
+  const navigate         = useNavigate();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled,   setScrolled]   = useState(false);
+  const [userMenu,   setUserMenu]   = useState(false);
+  const [searchVal,  setSearchVal]  = useState('');
+  const searchRef = useRef(null);
 
   const handleLogout = () => {
     logout();
     showToast('You have been signed out. See you soon!', 'info');
     navigate('/');
   };
-  const location         = useLocation();
-  const navigate         = useNavigate();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrolled,   setScrolled]   = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [userMenu,   setUserMenu]   = useState(false);
-  const [searchVal,  setSearchVal]  = useState('');
-
-  // Hide/show border on scroll
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 24);
     window.addEventListener('scroll', fn);
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
-  // Close menus when route changes
   useEffect(() => {
     setMobileOpen(false);
     setUserMenu(false);
   }, [location]);
 
-  // Handle nav link click — supports both routes and anchor scrolling
   const handleNavClick = (e, path) => {
     if (path.includes('#')) {
       e.preventDefault();
       const [routePart, anchorPart] = path.split('#');
       const targetRoute = routePart || '/';
-
       if (location.pathname === targetRoute || routePart === '') {
-        // Already on the right page — just scroll
         document.getElementById(anchorPart)?.scrollIntoView({ behavior: 'smooth' });
       } else {
-        // Navigate to the page first, then scroll after a short delay
         navigate(targetRoute);
         setTimeout(() => {
           document.getElementById(anchorPart)?.scrollIntoView({ behavior: 'smooth' });
@@ -63,6 +57,19 @@ export default function Navbar() {
     return location.pathname === route;
   };
 
+  const handleSearch = (e) => {
+    if (e.key === 'Enter' && searchVal.trim()) {
+      navigate('/shop', { state: { searchQuery: searchVal.trim() } });
+      setSearchVal('');
+      searchRef.current?.blur();
+    }
+  };
+
+  // When logged in, only show Shop; guests see all links
+  const visibleLinks = user
+    ? NAV_LINKS.filter(l => l.label === 'Shop')
+    : NAV_LINKS;
+
   return (
     <nav style={{
       position: 'sticky', top: 0, zIndex: 200,
@@ -71,7 +78,7 @@ export default function Navbar() {
       borderBottom: `1px solid ${scrolled ? '#E8E8E0' : 'transparent'}`,
       transition: 'all 0.3s',
     }}>
-      <div className="page-section" style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+      <div className="page-section" style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
 
         {/* ── Logo ── */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
@@ -83,23 +90,22 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* ── Desktop Nav Links ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}
-          className="hide-mobile">
-          {NAV_LINKS.map(link => (
+        {/* ── Desktop Nav Links (dynamic based on auth) ── */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }} className="hide-mobile">
+          {visibleLinks.map(link => (
             <Link
               key={link.label}
               to={link.path}
               onClick={(e) => handleNavClick(e, link.path)}
               style={{
                 fontFamily: "'DM Sans', sans-serif",
-                fontSize: 14,
-                fontWeight: 500,
+                fontSize: 14, fontWeight: 500,
                 color: isActive(link.path) ? '#2E7D32' : '#555',
                 textDecoration: 'none',
                 borderBottom: isActive(link.path) ? '2px solid #2E7D32' : '2px solid transparent',
                 paddingBottom: 2,
                 transition: 'color 0.15s',
+                whiteSpace: 'nowrap',
               }}
             >
               {link.label}
@@ -107,21 +113,39 @@ export default function Navbar() {
           ))}
         </div>
 
-        {/* ── Action Icons ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {/* ── Action Area ── */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
 
-          {/* Search toggle */}
-          <button
-            onClick={() => setSearchOpen(v => !v)}
-            style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555' }}
-          >
-            <Search size={18} />
-          </button>
+          {/* Inline search input (desktop only) */}
+          <div className="hide-mobile" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Search size={14} color="#9CA3AF" style={{ position: 'absolute', left: 11, pointerEvents: 'none' }} />
+            <input
+              ref={searchRef}
+              value={searchVal}
+              onChange={e => setSearchVal(e.target.value)}
+              onKeyDown={handleSearch}
+              placeholder="Search products…"
+              className="eco-input"
+              style={{
+                padding: '7px 14px 7px 31px',
+                fontSize: 13,
+                width: 190,
+                borderRadius: 99,
+                background: '#F0F0E8',
+                border: '1.5px solid transparent',
+                transition: 'width 0.2s, border-color 0.2s',
+              }}
+              onFocus={e => { e.target.style.width = '230px'; e.target.style.borderColor = '#66BB6A'; e.target.style.background = '#fff'; }}
+              onBlur={e => { e.target.style.width = '190px'; e.target.style.borderColor = 'transparent'; e.target.style.background = '#F0F0E8'; }}
+            />
+          </div>
 
-          {/* Wishlist / Favourites */}
-          <Link to="/dashboard" style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', textDecoration: 'none' }}>
-            <Heart size={18} />
-          </Link>
+          {/* Wishlist icon (only shown when logged in) */}
+          {user && (
+            <Link to="/dashboard" style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', textDecoration: 'none' }}>
+              <Heart size={18} />
+            </Link>
+          )}
 
           {/* Cart with badge */}
           <Link to="/cart" style={{ position: 'relative', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555', textDecoration: 'none' }}>
@@ -133,40 +157,44 @@ export default function Navbar() {
             )}
           </Link>
 
-          {/* User menu */}
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setUserMenu(v => !v)}
-              style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', background: user ? '#E8F5E9' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: user ? '#2E7D32' : '#555', fontFamily: "'DM Sans', sans-serif", fontWeight: 700, fontSize: 14 }}
+          {/* Guest: Login button with text */}
+          {!user && (
+            <Link
+              to="/login"
+              className="hide-mobile"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', background: '#2E7D32', color: '#fff', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}
             >
-              {user ? user.avatar : <User size={18} />}
-            </button>
+              <User size={14} /> Login
+            </Link>
+          )}
 
-            {userMenu && (
-              <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: '#fff', borderRadius: 14, boxShadow: '0 8px 32px rgba(0,0,0,0.12)', border: '1px solid #E8E8E0', padding: 8, minWidth: 180, zIndex: 300 }}>
-                {user ? (
-                  <>
-                    <div style={{ padding: '8px 12px', borderBottom: '1px solid #F0F0E8', marginBottom: 6 }}>
-                      <p style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 700, fontSize: 13, color: '#1B1B1B', margin: 0 }}>{user.name}</p>
-                      <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 11, color: '#6B7280', margin: 0 }}>{user.email}</p>
-                    </div>
-                    <Link to="/dashboard" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>Dashboard</Link>
-                    <Link to="/dashboard" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>My Orders</Link>
-                    <button onClick={handleLogout} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 8, border: 'none', background: 'transparent', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#EF5350', cursor: 'pointer' }}>
-                      Logout
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <Link to="/login"    style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>Login</Link>
-                    <Link to="/register" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#2E7D32', fontWeight: 600, textDecoration: 'none' }}>Create Account</Link>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          {/* Logged-in user: avatar + dropdown */}
+          {user && (
+            <div style={{ position: 'relative' }}>
+              <button
+                onClick={() => setUserMenu(v => !v)}
+                style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', background: '#E8F5E9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2E7D32', fontFamily: "'DM Sans', sans-serif", fontWeight: 700, fontSize: 14 }}
+              >
+                {user.avatar || user.name?.[0]?.toUpperCase() || '?'}
+              </button>
 
-          {/* Mobile hamburger (only visible on small screens) */}
+              {userMenu && (
+                <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: '#fff', borderRadius: 14, boxShadow: '0 8px 32px rgba(0,0,0,0.12)', border: '1px solid #E8E8E0', padding: 8, minWidth: 180, zIndex: 300 }}>
+                  <div style={{ padding: '8px 12px', borderBottom: '1px solid #F0F0E8', marginBottom: 6 }}>
+                    <p style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 700, fontSize: 13, color: '#1B1B1B', margin: 0 }}>{user.name}</p>
+                    <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 11, color: '#6B7280', margin: 0 }}>{user.email}</p>
+                  </div>
+                  <Link to="/dashboard" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>Dashboard</Link>
+                  <Link to="/dashboard" state={{ nav: 'orders' }} style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>My Orders</Link>
+                  <button onClick={handleLogout} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 8, border: 'none', background: 'transparent', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#EF5350', cursor: 'pointer' }}>
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mobile hamburger */}
           <button
             onClick={() => setMobileOpen(v => !v)}
             className="hide-desktop"
@@ -177,35 +205,29 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* ── Search Bar (shown when search icon clicked) ── */}
-      {searchOpen && (
-        <div style={{ background: '#fff', borderTop: '1px solid #E8E8E0', padding: '12px 24px' }}>
-          <div style={{ maxWidth: 600, margin: '0 auto', position: 'relative' }}>
-            <Search size={15} color="#6B7280" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+      {/* ── Mobile Menu ── */}
+      {mobileOpen && (
+        <div style={{ background: '#F8F7F2', borderTop: '1px solid #E8E8E0', padding: '12px 20px 20px' }}>
+          {/* Mobile search */}
+          <div style={{ position: 'relative', marginBottom: 12 }}>
+            <Search size={14} color="#9CA3AF" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input
-              autoFocus
               value={searchVal}
               onChange={e => setSearchVal(e.target.value)}
               onKeyDown={e => {
                 if (e.key === 'Enter' && searchVal.trim()) {
-                  navigate(`/shop`, { state: { searchQuery: searchVal.trim() } });
-                  setSearchOpen(false);
+                  navigate('/shop', { state: { searchQuery: searchVal.trim() } });
                   setSearchVal('');
+                  setMobileOpen(false);
                 }
-                if (e.key === 'Escape') setSearchOpen(false);
               }}
-              placeholder="Search eco products… (press Enter)"
+              placeholder="Search eco products…"
               className="eco-input"
-              style={{ width: '100%', padding: '10px 12px 10px 36px', fontSize: 14 }}
+              style={{ width: '100%', padding: '9px 12px 9px 32px', fontSize: 13 }}
             />
           </div>
-        </div>
-      )}
 
-      {/* ── Mobile Menu (slide-down when hamburger clicked) ── */}
-      {mobileOpen && (
-        <div style={{ background: '#F8F7F2', borderTop: '1px solid #E8E8E0', padding: '12px 20px 20px' }}>
-          {NAV_LINKS.map(link => (
+          {visibleLinks.map(link => (
             <Link
               key={link.label}
               to={link.path}
@@ -215,9 +237,19 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
+
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-            <Link to="/login" style={{ flex: 1, textAlign: 'center', padding: '10px', border: '1.5px solid #2E7D32', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#2E7D32', textDecoration: 'none' }}>Login</Link>
-            <Link to="/shop"  style={{ flex: 1, textAlign: 'center', padding: '10px', background: '#2E7D32', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#fff', textDecoration: 'none' }}>Shop Now</Link>
+            {user ? (
+              <>
+                <Link to="/dashboard" onClick={() => setMobileOpen(false)} style={{ flex: 1, textAlign: 'center', padding: '10px', border: '1.5px solid #2E7D32', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#2E7D32', textDecoration: 'none' }}>Dashboard</Link>
+                <button onClick={() => { handleLogout(); setMobileOpen(false); }} style={{ flex: 1, padding: '10px', background: '#FFEBEE', border: 'none', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#EF5350', cursor: 'pointer' }}>Logout</button>
+              </>
+            ) : (
+              <>
+                <Link to="/login"    style={{ flex: 1, textAlign: 'center', padding: '10px', border: '1.5px solid #2E7D32', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#2E7D32', textDecoration: 'none' }}>Login</Link>
+                <Link to="/register" style={{ flex: 1, textAlign: 'center', padding: '10px', background: '#2E7D32', borderRadius: 99, fontFamily: "'DM Sans', sans-serif", fontSize: 13, fontWeight: 600, color: '#fff', textDecoration: 'none' }}>Sign Up</Link>
+              </>
+            )}
           </div>
         </div>
       )}

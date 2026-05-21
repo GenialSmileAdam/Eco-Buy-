@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   LayoutDashboard, Package, Heart, Globe, MapPin, Settings, LogOut,
   Leaf, Wind, Trophy, Wallet, ShoppingBag,
@@ -464,7 +464,8 @@ export default function Dashboard() {
   const { user: localUser, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [activeNav, setActiveNav] = useState('overview');
+  const location = useLocation();
+  const [activeNav, setActiveNav] = useState(location.state?.nav || 'overview');
   const [user, setUser] = useState(localUser);
   const [orders, setOrders] = useState([]);
   const [carbonChart, setCarbonChart] = useState([]);
