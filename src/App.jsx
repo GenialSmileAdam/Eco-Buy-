@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 
 import MainLayout  from './layouts/MainLayout';
 import AuthLayout  from './layouts/AuthLayout';
@@ -14,9 +16,17 @@ import Dashboard      from './pages/Dashboard';
 import Login          from './pages/Login';
 import Register       from './pages/Register';
 
+function ProtectedRoute({ children }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  return children;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <ToastProvider>
       <CartProvider>
         <AuthProvider>
           <Routes>
@@ -26,9 +36,9 @@ export default function App() {
               <Route path="/"            element={<Home />} />
               <Route path="/shop"        element={<Shop />} />
               <Route path="/product/:id" element={<ProductDetails />} />
-              <Route path="/cart"        element={<Cart />} />
-              <Route path="/checkout"    element={<Checkout />} />
-              <Route path="/dashboard"   element={<Dashboard />} />
+              <Route path="/cart"        element={<ProtectedRoute><Cart /></ProtectedRoute>} />
+              <Route path="/checkout"    element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
+              <Route path="/dashboard"   element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             </Route>
 
             {/* Auth layout — minimal header only */}
@@ -52,6 +62,7 @@ export default function App() {
           </Routes>
         </AuthProvider>
       </CartProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

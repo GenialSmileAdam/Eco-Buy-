@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Leaf } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 const C = { primary:'#2E7D32', light:'#E8F5E9', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', bg:'#F8F7F2' };
 const F = { h:"'Playfair Display',serif", b:"'DM Sans',sans-serif" };
 
 export default function Login() {
   const { login, loading, error, setError } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
   const [showPw,   setShowPw]   = useState(false);
@@ -17,7 +20,10 @@ export default function Login() {
     e.preventDefault();
     setError('');
     const ok = await login(email, password);
-    if (ok) navigate('/dashboard');
+    if (ok) {
+      showToast('Welcome back! You are now signed in. 🌿');
+      navigate(location.state?.from || '/dashboard', { replace: true });
+    }
   };
 
   return (

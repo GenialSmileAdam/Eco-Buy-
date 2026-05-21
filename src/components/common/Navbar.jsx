@@ -3,11 +3,19 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Search, User, Menu, X, Leaf, Heart } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { NAV_LINKS } from '../../utils/constants';
 
 export default function Navbar() {
   const { itemCount }    = useCart();
   const { user, logout } = useAuth();
+  const { showToast }    = useToast();
+
+  const handleLogout = () => {
+    logout();
+    showToast('You have been signed out. See you soon!', 'info');
+    navigate('/');
+  };
   const location         = useLocation();
   const navigate         = useNavigate();
 
@@ -144,7 +152,7 @@ export default function Navbar() {
                     </div>
                     <Link to="/dashboard" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>Dashboard</Link>
                     <Link to="/dashboard" style={{ display: 'block', padding: '8px 12px', borderRadius: 8, fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#444', textDecoration: 'none' }}>My Orders</Link>
-                    <button onClick={logout} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 8, border: 'none', background: 'transparent', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#EF5350', cursor: 'pointer' }}>
+                    <button onClick={handleLogout} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 8, border: 'none', background: 'transparent', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: '#EF5350', cursor: 'pointer' }}>
                       Logout
                     </button>
                   </>

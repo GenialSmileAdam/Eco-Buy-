@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Check, Shield, Package, Truck, CreditCard, ClipboardList, CheckSquare, Leaf, Lock, Globe } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { orderApi } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { SHIPPING_METHODS } from '../utils/constants';
 
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF' };
@@ -18,12 +20,14 @@ function Input(props) {
 
 export default function Checkout() {
   const { items, subtotal, totalCO2, shipping:freeShipping, ecoFee, clearCart } = useCart();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [step,      setStep]      = useState(0);
   const [shipping,  setShipping]  = useState(0);
   const [payment,   setPayment]   = useState('card');
   const [placed,    setPlaced]    = useState(false);
   const [loading,   setLoading]   = useState(false);
+  const [orderError, setOrderError] = useState('');
 
   const shippingCost = SHIPPING_METHODS[shipping].price;
   const total = subtotal + shippingCost + ecoFee;
@@ -33,10 +37,18 @@ export default function Checkout() {
 
   const handleOrder = async () => {
     setLoading(true);
-    await new Promise(r => setTimeout(r, 1200));
-    clearCart();
-    setPlaced(true);
-    setLoading(false);
+    setOrderError('');
+    try {
+      const products = items.map(item => ({ product: item.id, quantity: item.qty }));
+      await orderApi.create(products);
+      clearCart();
+      showToast('Order placed successfully! Your eco order is confirmed. 🌍');
+      setPlaced(true);
+    } catch (err) {
+      setOrderError(err.message || 'Failed to place order. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (placed) return <OrderSuccess navigate={navigate} />;
@@ -204,6 +216,11 @@ export default function Checkout() {
                   </div>
                 </div>
 
+                {orderError && (
+                  <div style={{ background:'#FFEBEE', borderRadius:10, padding:'10px 14px', marginBottom:10 }}>
+                    <p style={{ fontFamily:F.b, fontSize:12, color:'#C62828', margin:0 }}>⚠️ {orderError}</p>
+                  </div>
+                )}
                 <div style={{ display:'flex', gap:10 }}>
                   <button onClick={()=>setStep(1)} style={{ flex:1, padding:'12px', background:'#fff', color:C.text, border:`1.5px solid ${C.border}`, borderRadius:12, cursor:'pointer', fontFamily:F.b, fontSize:13, fontWeight:600 }}>← Back</button>
                   <button onClick={handleOrder} disabled={loading} style={{ flex:2, padding:'14px', background:loading?'#A5D6A7':C.primary, color:'#fff', border:'none', borderRadius:12, cursor:loading?'not-allowed':'pointer', fontFamily:F.b, fontSize:14, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>

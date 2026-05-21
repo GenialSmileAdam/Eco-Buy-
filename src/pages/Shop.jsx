@@ -1,9 +1,11 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, X, ChevronDown, ChevronRight, LayoutGrid, Rows3, ArrowUpDown, SlidersHorizontal, Check } from 'lucide-react';
 import ProductCard from '../components/product/ProductCard';
 import SidebarFilter from '../components/filters/SidebarFilter';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { productApi } from '../services/api';
 import { productsFromResponse, getEcoPlaceholder } from '../utils/productMapper';
 import { SORT_OPTIONS } from '../utils/constants';
@@ -25,6 +27,9 @@ function Chip({ label, onRemove }) {
 
 function ListCard({ product }) {
   const { addToCart, isInCart } = useCart();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
   return (
     <Link to={`/product/${product.id}`} style={{ textDecoration:'none' }}>
@@ -45,7 +50,7 @@ function ListCard({ product }) {
             <span style={{ fontFamily:F.h, fontWeight:700, fontSize:17, color:C.text }}>₦{product.price}</span>
             <span style={{ fontFamily:F.b, fontSize:10, color:'#bbb', textDecoration:'line-through' }}>₦{product.originalPrice}</span>
           </div>
-          <button onClick={e=>{ e.preventDefault(); addToCart(product); }} style={{ padding:'6px 14px', borderRadius:99, border:'none', cursor:'pointer', background:isInCart(product.id)?C.primary:C.light, color:isInCart(product.id)?'#fff':C.primary, fontFamily:F.b, fontSize:11, fontWeight:700 }}>
+          <button onClick={e=>{ e.preventDefault(); if(!user){navigate('/login',{state:{from:'/shop'}});return;} if(!isInCart(product.id)){showToast(`${product.name} added to cart! 🛒`);} addToCart(product); }} style={{ padding:'6px 14px', borderRadius:99, border:'none', cursor:'pointer', background:isInCart(product.id)?C.primary:C.light, color:isInCart(product.id)?'#fff':C.primary, fontFamily:F.b, fontSize:11, fontWeight:700 }}>
             {isInCart(product.id)?'✓ Added':'+ Add'}
           </button>
         </div>

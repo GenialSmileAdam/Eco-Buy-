@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 import { orderApi, authApi } from '../services/api';
 import { EcoRing, EcoScoreBadge } from '../components/common/EcoBadges';
 import { getEcoPlaceholder } from '../utils/productMapper';
@@ -182,7 +183,7 @@ function WishlistSection() {
                 <div key={product.id} style={{ background:C.white, borderRadius:16, border:`1.5px solid ${C.card}`, overflow:'hidden', boxShadow:'0 2px 10px rgba(46,125,50,0.05)', display:'flex', flexDirection:'column' }}>
                   <div style={{ position:'relative', height:140, overflow:'hidden' }}>
                     <img src={product.image || getEcoPlaceholder(product.name, product.category)} alt={product.name} onError={e=>{ e.target.onerror=null; e.target.src=getEcoPlaceholder(product.name, product.category); }} style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
-                    <button onClick={()=>toggleWishlist(product)} title="Remove from favorites" style={{ position:'absolute', top:8, right:8, width:28, height:28, borderRadius:'50%', background:'rgba(255,255,255,0.9)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 1px 4px rgba(0,0,0,0.12)' }}>
+                    <button onClick={()=>{ toggleWishlist(product); showToast('Removed from favourites', 'info'); }} title="Remove from favorites" style={{ position:'absolute', top:8, right:8, width:28, height:28, borderRadius:'50%', background:'rgba(255,255,255,0.9)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', boxShadow:'0 1px 4px rgba(0,0,0,0.12)' }}>
                       <Heart size={13} fill="#E53935" stroke="#E53935"/>
                     </button>
                   </div>
@@ -191,7 +192,7 @@ function WishlistSection() {
                     <p style={{ fontFamily:F.b, fontWeight:700, fontSize:12, color:C.text, margin:0, lineHeight:1.35, overflow:'hidden', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical' }}>{product.name}</p>
                     <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:'auto' }}>
                       <span style={{ fontFamily:F.h, fontWeight:700, fontSize:15, color:C.text }}>₦{product.price.toLocaleString()}</span>
-                      <button onClick={()=>addToCart(product)} style={{ display:'flex', alignItems:'center', gap:4, padding:'5px 11px', borderRadius:99, border:'none', cursor:'pointer', background:inCart?C.primary:C.light, color:inCart?'#fff':C.primary, fontFamily:F.b, fontSize:10, fontWeight:700, transition:'all 0.15s' }}>
+                      <button onClick={()=>{ if(!inCart){ addToCart(product); showToast(`${product.name} added to cart! 🛒`); } }} style={{ display:'flex', alignItems:'center', gap:4, padding:'5px 11px', borderRadius:99, border:'none', cursor:'pointer', background:inCart?C.primary:C.light, color:inCart?'#fff':C.primary, fontFamily:F.b, fontSize:10, fontWeight:700, transition:'all 0.15s' }}>
                         {inCart ? <><Check size={10}/> Added</> : '+ Cart'}
                       </button>
                     </div>
@@ -461,6 +462,7 @@ function SettingsSection({ user, onNameUpdate }) {
 // ── MAIN DASHBOARD ────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { user: localUser, logout } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [activeNav, setActiveNav] = useState('overview');
   const [user, setUser] = useState(localUser);
@@ -541,7 +543,7 @@ export default function Dashboard() {
                 </button>
               ))}
               <div style={{ borderTop:`1px solid ${C.card}`, marginTop:6, paddingTop:6 }}>
-                <button onClick={()=>{ logout(); navigate('/'); }} style={{ width:'100%', display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:10, border:'none', background:'transparent', cursor:'pointer', textAlign:'left' }}>
+                <button onClick={()=>{ logout(); showToast('You have been signed out. See you soon!', 'info'); navigate('/'); }} style={{ width:'100%', display:'flex', alignItems:'center', gap:10, padding:'10px 12px', borderRadius:10, border:'none', background:'transparent', cursor:'pointer', textAlign:'left' }}>
                   <LogOut size={15} color="#EF5350"/>
                   <span style={{ fontFamily:F.b, fontSize:13, color:'#EF5350' }}>Logout</span>
                 </button>

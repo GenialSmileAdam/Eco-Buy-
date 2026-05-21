@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Heart, Check } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { EcoScoreBadge, CarbonBadge, SavingChip, StarRow } from '../common/EcoBadges';
 import { getEcoPlaceholder } from '../../utils/productMapper';
 
@@ -9,21 +11,31 @@ import { getEcoPlaceholder } from '../../utils/productMapper';
 // It uses real product photos (from Unsplash) instead of emojis.
 export default function ProductCard({ product, delay = 0 }) {
   const { isInCart, addToCart, isWishlisted, toggleWishlist } = useCart();
-  const [pop,      setPop]      = useState(false); // brief pop animation on add
-  const [imgError, setImgError] = useState(false); // fallback if image fails to load
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [pop,      setPop]      = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   const inCart = isInCart(product.id);
   const wished = isWishlisted(product.id);
 
   const handleCart = (e) => {
-    e.preventDefault(); // don't follow the Link
-    if (!inCart) { setPop(true); setTimeout(() => setPop(false), 600); }
+    e.preventDefault();
+    if (!user) { navigate('/login', { state: { from: window.location.pathname } }); return; }
+    if (!inCart) {
+      setPop(true);
+      setTimeout(() => setPop(false), 600);
+      showToast(`${product.name} added to cart! 🛒`);
+    }
     addToCart(product);
   };
 
   const handleWish = (e) => {
     e.preventDefault();
+    if (!user) { navigate('/login', { state: { from: window.location.pathname } }); return; }
     toggleWishlist(product);
+    showToast(wished ? 'Removed from favourites' : 'Added to favourites! ❤️', wished ? 'info' : 'success');
   };
 
   return (

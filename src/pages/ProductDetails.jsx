@@ -4,6 +4,8 @@ import { ArrowLeft, ShoppingCart, Heart, Check, Share2, Shield, Truck, RotateCcw
 import { productApi } from '../services/api';
 import { productFromResponse, productsFromResponse, getEcoPlaceholder } from '../utils/productMapper';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { EcoScoreBadge, CarbonBadge, EcoRing, SavingChip, StarRow } from '../components/common/EcoBadges';
 import ProductCard from '../components/product/ProductCard';
 
@@ -23,6 +25,8 @@ export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, toggleWishlist, isInCart, isWishlisted } = useCart();
+  const { user } = useAuth();
+  const { showToast } = useToast();
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [loadingApi, setLoadingApi] = useState(true);
@@ -84,9 +88,17 @@ export default function ProductDetails() {
   const savings = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
 
   const handleAddToCart = () => {
+    if (!user) { navigate('/login', { state: { from: `/product/${id}` } }); return; }
     for (let i = 0; i < qty; i++) addToCart(product);
     setAddedPop(true);
     setTimeout(() => setAddedPop(false), 2000);
+    showToast(`${qty > 1 ? `${qty}× ` : ''}${product.name} added to cart! 🛒`);
+  };
+
+  const handleWishlist = () => {
+    if (!user) { navigate('/login', { state: { from: `/product/${id}` } }); return; }
+    toggleWishlist(product);
+    showToast(wished ? 'Removed from favourites' : 'Added to favourites! ❤️', wished ? 'info' : 'success');
   };
 
   return (
@@ -210,7 +222,7 @@ export default function ProductDetails() {
               <button onClick={handleAddToCart} style={{ flex:2, padding:'14px', background:addedPop||inCart?C.dark:C.primary, color:'#fff', border:'none', borderRadius:14, cursor:'pointer', fontFamily:F.b, fontSize:14, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center', gap:8, boxShadow:'0 4px 18px rgba(46,125,50,0.3)', transition:'all 0.2s' }}>
                 {addedPop ? <><Check size={16}/> Added to Cart!</> : inCart ? <><ShoppingCart size={16}/> Add More</> : <><ShoppingCart size={16}/> Add to Cart</>}
               </button>
-              <button onClick={() => toggleWishlist(product)} style={{ width:48, height:48, flexShrink:0, borderRadius:14, border:`1.5px solid ${wished?'#E53935':C.border}`, background:wished?'#FFF0F0':C.white, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <button onClick={handleWishlist} style={{ width:48, height:48, flexShrink:0, borderRadius:14, border:`1.5px solid ${wished?'#E53935':C.border}`, background:wished?'#FFF0F0':C.white, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
                 <Heart size={18} fill={wished?'#E53935':'none'} stroke={wished?'#E53935':C.muted} />
               </button>
               <button style={{ width:48, height:48, flexShrink:0, borderRadius:14, border:`1.5px solid ${C.border}`, background:C.white, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>

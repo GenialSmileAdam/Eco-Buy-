@@ -1,6 +1,6 @@
 # EcoBuy — Sustainable Marketplace
 
-EcoBuy is a full-stack eco-commerce platform where every product carries a carbon label and a sustainability score. Customers can browse, filter, and buy eco-friendly products, track their carbon impact, and earn sustainability badges — all backed by a live MongoDB database and a Node.js API that calculates emissions automatically.
+EcoBuy is a full-stack eco-commerce platform where every product carries a carbon label and a sustainability score. Customers can browse and filter live catalog products from MongoDB, track their carbon impact in the UI, and earn sustainability badges — all backed by a Node.js API that calculates product emissions automatically.
 
 ---
 
@@ -44,6 +44,8 @@ npm run dev:frontend
 ```
 
 Open **http://localhost:5173** in your browser.
+
+The active Vite frontend lives in `src/`. The older `Frontend/` directory is not used by the root Vite config.
 
 Demo accounts created by the seed script:
 
@@ -164,9 +166,9 @@ Shows all items in your cart with:
 A three-step form:
 1. **Shipping** — name, address, city, state, phone. Choose Eco Delivery (₦800), Standard (₦1,500), or Express (₦3,000).
 2. **Payment** — card number, expiry, CVV (UI only — no real payment processing).
-3. **Review** — confirm order summary before placing.
+3. **Review** — confirm order summary before placing the demo order.
 
-On success, an order confirmation modal appears and the cart is cleared.
+Checkout is currently a front-end demo flow: on success, an order confirmation screen appears and the local cart is cleared. It does not call `POST /api/orders` yet.
 
 ### Register / Login (`/register`, `/login`)
 
@@ -188,7 +190,7 @@ Available to logged-in users only.
   - Green Champion — spend ≥₦50,000
 - **Recent Orders** — fetched live from the database.
 
-Sidebar navigation also links to My Favorites (wishlist), Addresses, and Account Settings (UI shells, not yet wired to the backend).
+Sidebar navigation also includes My Favorites (local wishlist), My Impact (computed from orders), Addresses (saved in localStorage), and Account Settings (front-end profile preferences only).
 
 ---
 
@@ -278,7 +280,8 @@ Eco-Buy/
 ├── src/                            # React frontend (Vite)
 │   ├── main.jsx                    # React DOM mount point
 │   ├── App.jsx                     # Route definitions
-│   ├── index.css                   # Global CSS (animations, utility classes)
+│   ├── styles/
+│   │   └── index.css               # Global CSS (animations, utility classes)
 │   ├── context/
 │   │   ├── AuthContext.jsx         # Login state, token storage, logout
 │   │   └── CartContext.jsx         # Cart state, wishlist, totals (localStorage)
@@ -311,7 +314,8 @@ Eco-Buy/
 │
 ├── seed.js                         # Seeds MongoDB with users, products, orders
 ├── package.json                    # Scripts + combined dependencies
-├── vite.config.js                  # Vite build config
+├── vite.config.mjs                 # Vite build config
+├── Frontend/                       # Older frontend copy, not used by root Vite
 └── .env                            # Environment variables (not committed)
 ```
 
@@ -334,7 +338,7 @@ MERN is an acronym for four technologies that together make a complete web appli
 | **R** | **React** | A JavaScript library for building user interfaces. Runs in the browser and updates the screen without full page reloads. |
 | **N** | **Node.js** | A JavaScript runtime that lets you run JavaScript outside the browser — used to power the Express server. |
 
-In EcoBuy, MongoDB stores products and orders, Express exposes them through an API, and React displays them in the browser.
+In EcoBuy, MongoDB stores products, users, carts, and orders. Express exposes them through an API, and the active React app displays live products and dashboard order history in the browser. The checkout screen is still a client-side demo and does not create API orders yet.
 
 ---
 
@@ -381,7 +385,7 @@ Mongoose models define the shape of data in MongoDB. Each model file exports a m
 Defines a user document:
 - `name`, `email` (must be unique), `password` (stored as a bcrypt hash — never plain text), `role` (`customer` or `admin`).
 - A `pre('save')` hook runs before every save. If the password field changed, it hashes the new password with `bcrypt.hash()`. This means you never accidentally store a plain-text password.
-- A method `matchPassword(candidate)` runs `bcrypt.compare()` — used during login to check if the supplied password matches the stored hash.
+- A method `comparePassword(candidate)` runs `bcrypt.compare()` — used during login to check if the supplied password matches the stored hash.
 
 **`Product.js`**
 
@@ -439,10 +443,10 @@ Route files map URL paths to controller functions. Example from `productRoutes.j
 ```js
 router.get('/',    getProducts);       // GET /api/products
 router.get('/:id', getProductById);    // GET /api/products/abc123
-router.post('/',   protect, admin, createProduct); // POST /api/products (admin only)
+router.post('/',   protect, adminOnly, createProduct); // POST /api/products (admin only)
 ```
 
-`protect` and `admin` are middleware functions from `authMiddleware.js` that run *before* the controller. If they fail (bad token, wrong role), they send an error response and the controller never runs.
+`protect` and `adminOnly` are middleware functions from `authMiddleware.js` that run *before* the controller. If they fail (bad token, wrong role), they send an error response and the controller never runs.
 
 #### `Backend/controllers/`
 
@@ -457,7 +461,7 @@ Controllers contain the actual logic for each endpoint.
 
 **`authController.js — login`**
 1. Find the user by email.
-2. Call `user.matchPassword(password)` — returns true/false.
+2. Call `user.comparePassword(password)` — returns true/false.
 3. If true, generate and return a token.
 
 **`productController.js — getProducts`**
@@ -485,11 +489,11 @@ Controllers contain the actual logic for each endpoint.
 
 #### `src/main.jsx`
 
-The entry point. Renders the React component tree into the `<div id="root">` element in `index.html`. Wraps the entire app in `AuthProvider` and `CartProvider` so every component can access auth state and cart state.
+The entry point. Imports `src/styles/index.css` and renders `<App />` into the `<div id="root">` element in `index.html`.
 
 #### `src/App.jsx`
 
-Defines the URL routes using React Router. Each `<Route>` maps a URL path to a page component. Routes inside `<MainLayout>` get the Navbar and Footer; routes inside `<AuthLayout>` get minimal chrome.
+Defines the URL routes using React Router and wraps the route tree in `CartProvider` and `AuthProvider` so every component can access cart and auth state. Each `<Route>` maps a URL path to a page component. Routes inside `<MainLayout>` get the Navbar and Footer; routes inside `<AuthLayout>` get minimal chrome.
 
 #### `src/context/AuthContext.jsx`
 
@@ -555,7 +559,7 @@ Static values that do not come from the database:
 Fetches all products from `/api/products` on mount. Passes that array to four child sections:
 
 - **`Hero`** — computes live stats (total products, categories, CO₂ tracked) directly from the products array.
-- **`Categories`** — renders a card for each category present in the fetched products. Each card navigates to `/shop` with `state={{ category: name }}` — the Shop page reads this state and pre-applies the category filter.
+- **`Categories`** — renders cards for the main categories defined in `CATEGORY_META` when matching products exist. Each card navigates to `/shop` with `state={{ category: name }}` — the Shop page reads this state and pre-applies the category filter.
 - **`FeaturedProducts`** — tabs let the user preview up to 8 products from specific categories. The "All Products" button opens the full Shop.
 
 #### `src/pages/Shop.jsx`
@@ -688,7 +692,7 @@ A single card displayed in the Shop grid or Home featured section. When the prod
 ### 7.8 Why Certain Patterns Were Chosen
 
 **Why is the cart in localStorage instead of the database?**
-Server-synced carts require a login before anything can be added to the cart, which is bad UX for browsing. The local cart lets anyone add products instantly. The server-side cart model exists for post-checkout server reconciliation.
+Server-synced carts require a login before anything can be added to the cart, which is bad UX for browsing. The local cart lets anyone add products instantly. The backend cart and order endpoints exist, but the active checkout flow has not been wired to create server-side orders yet.
 
 **Why does `productsFromResponse` mark the 6 newest as `newArrival`?**
 The Product schema has no `newArrival` field. Deriving it from the response guarantees the "New Arrivals" filter in the sidebar always has results, regardless of when the database was seeded.
