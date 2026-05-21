@@ -5,13 +5,14 @@ import ProductCard from '../components/product/ProductCard';
 import SidebarFilter from '../components/filters/SidebarFilter';
 import { useCart } from '../context/CartContext';
 import { productApi } from '../services/api';
+import { productsFromResponse, getEcoPlaceholder } from '../utils/productMapper';
 import { SORT_OPTIONS } from '../utils/constants';
 import { EcoScoreBadge } from '../components/common/EcoBadges';
 
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', accent:'#66BB6A', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF' };
 const F = { h:"'Playfair Display',serif", b:"'DM Sans',sans-serif" };
 const PER_PAGE = 12;
-const INIT_FILTERS = { categories:[], ecoScores:[], materials:[], priceRange:[0,3000], maxCO2:1.5, newOnly:false, bestsellerOnly:false };
+const INIT_FILTERS = { categories:[], ecoScores:[], materials:[], priceRange:[0,60000], maxCO2:120, newOnly:false, bestsellerOnly:false };
 
 function Chip({ label, onRemove }) {
   return (
@@ -29,11 +30,7 @@ function ListCard({ product }) {
     <Link to={`/product/${product.id}`} style={{ textDecoration:'none' }}>
       <div style={{ background:C.white, borderRadius:16, border:`1.5px solid ${C.card}`, padding:'14px 18px', display:'flex', gap:14, alignItems:'center', boxShadow:'0 2px 10px rgba(46,125,50,0.05)', transition:'box-shadow 0.2s' }}>
         <div style={{ width:72, height:72, borderRadius:14, background:'linear-gradient(145deg,#F1F8E9,#F8F7F2)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, overflow:'hidden' }}>
-          {!imgError ? (
-            <img src={product.image} alt={product.name} referrerPolicy="no-referrer" crossOrigin="anonymous" onError={()=>setImgError(true)} style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:14 }}/>
-          ) : (
-            <span style={{ fontSize:32 }}>🌿</span>
-          )}
+          <img src={imgError ? getEcoPlaceholder(product.name, product.category) : product.image} alt={product.name} referrerPolicy="no-referrer" onError={()=>setImgError(true)} style={{ width:'100%', height:'100%', objectFit:imgError?'contain':'cover', borderRadius:14 }}/>
         </div>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ display:'flex', gap:4, marginBottom:5 }}>
@@ -80,10 +77,15 @@ export default function Shop() {
   const [loadingApi, setLoadingApi] = useState(true);
   const [apiError, setApiError] = useState('');
 
-  // Read search query passed from Navbar search
+  useEffect(()=>{ window.scrollTo(0,0); },[]);
+
+  // Read search/category passed via navigation state (e.g. from Home page)
   useEffect(()=>{
     if(location.state?.searchQuery){
       setSearch(location.state.searchQuery);
+    }
+    if(location.state?.category){
+      setFilters(p=>({...p, categories:[location.state.category]}));
     }
   },[location.state]);
 
@@ -93,9 +95,8 @@ export default function Shop() {
     setLoadingApi(true);
     productApi.list()
       .then((res) => {
-        const list = Array.isArray(res) ? res : (res.data || []);
         if (!mounted) return;
-        setProducts(list.map(p => ({ ...p, id: p.id ?? p._id })));
+        setProducts(productsFromResponse(res));
         setLoadingApi(false);
       })
       .catch((err) => {
@@ -125,11 +126,12 @@ export default function Shop() {
       case'price-asc':return[...r].sort((a,b)=>a.price-b.price);
       case'price-desc':return[...r].sort((a,b)=>b.price-a.price);
       case'rating':return[...r].sort((a,b)=>b.rating-a.rating);
+      case'eco':{const g={'A+':4,'A':3,'B':2,'C':1};return[...r].sort((a,b)=>(g[b.ecoScore]||0)-(g[a.ecoScore]||0));}
       case'co2':return[...r].sort((a,b)=>a.co2-b.co2);
-      case'newest':return[...r].sort((a,b)=>b.newArrival-a.newArrival);
+      case'newest':return[...r].sort((a,b)=>(b.newArrival?1:0)-(a.newArrival?1:0));
       default:return r;
     }
-  },[search,filters,sort]);
+  },[search,filters,sort,products]);
 
   useEffect(()=>{setPage(1);},[search,filters,sort,products]);
 
@@ -207,7 +209,7 @@ export default function Shop() {
           </div>
         )}
         <div style={{display:'flex',gap:22,alignItems:'flex-start'}}>
-          <div className="hide-mobile"><SidebarFilter filters={filters} setFilters={setFilters}/></div>
+          <div className="hide-mobile"><SidebarFilter filters={filters} setFilters={setFilters} products={products}/></div>
           {mobFilter&&(
             <div onClick={e=>{if(e.target===e.currentTarget)setMobFilter(false);}} style={{position:'fixed',inset:0,zIndex:300,background:'rgba(0,0,0,0.5)',display:'flex'}}>
               <div style={{background:C.white,width:300,height:'100vh',overflowY:'auto',padding:16}}>
@@ -215,13 +217,15 @@ export default function Shop() {
                   <span style={{fontFamily:F.b,fontWeight:700,fontSize:15}}>Filters</span>
                   <button onClick={()=>setMobFilter(false)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>×</button>
                 </div>
-                <SidebarFilter filters={filters} setFilters={setFilters}/>
+                <SidebarFilter filters={filters} setFilters={setFilters} products={products}/>
               </div>
             </div>
           )}
           <div style={{flex:1,minWidth:0}}>
             {loadingApi ? (
               <div style={{padding:40, textAlign:'center'}}>Loading products…</div>
+            ) : apiError ? (
+              <div style={{padding:40, textAlign:'center', color:'#C62828'}}>{apiError}</div>
             ) : paginated.length===0 ? (
               <div style={{display:'flex',flexDirection:'column',alignItems:'center',padding:'64px 24px',textAlign:'center',gap:16,background:C.white,borderRadius:20,border:`1.5px dashed ${C.border}`}}>
                 <span style={{fontSize:52}}>🌿</span>

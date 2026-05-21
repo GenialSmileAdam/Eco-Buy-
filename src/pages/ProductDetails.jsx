@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShoppingCart, Heart, Check, Share2, Shield, Truck, RotateCcw, Star, Leaf, Package, Sparkles } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, Heart, Check, Share2, Shield, Truck, RotateCcw, Leaf, Package, Sparkles } from 'lucide-react';
 import { productApi } from '../services/api';
+import { productFromResponse, productsFromResponse, getEcoPlaceholder } from '../utils/productMapper';
 import { useCart } from '../context/CartContext';
 import { EcoScoreBadge, CarbonBadge, EcoRing, SavingChip, StarRow } from '../components/common/EcoBadges';
 import ProductCard from '../components/product/ProductCard';
@@ -9,13 +10,7 @@ import ProductCard from '../components/product/ProductCard';
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', accent:'#66BB6A', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF' };
 const F = { h:"'Inter',sans-serif", b:"'Inter',sans-serif" };
 
-const TABS = ['Overview', 'Materials & Impact', 'Compare', 'Reviews'];
-
-const MOCK_REVIEWS = [
-  { name:'Ananya M.', loc:'Bengaluru', rating:5, date:'May 2025', text:'Absolutely love this product! Quality is exceptional and I feel good knowing the carbon impact is minimal.' },
-  { name:'Rohan K.',  loc:'Delhi',     rating:5, date:'Apr 2025', text:'Switched from conventional options and never looked back. Fast delivery, great eco-packaging!' },
-  { name:'Priya S.',  loc:'Mumbai',    rating:4, date:'Apr 2025', text:'Great product, solid build quality. A bit pricey but totally worth it for the eco credentials.' },
-];
+const TABS = ['Overview', 'Materials & Impact', 'Compare'];
 
 // Thumbnail icons used as decorative overlays when no extra images exist
 const THUMB_ICONS = [
@@ -48,23 +43,21 @@ export default function ProductDetails() {
     let fetchedProduct = null;
     productApi.details(id)
       .then((res) => {
-        const p = res && (res.product || res);
+        const p = productFromResponse(res);
         if (!mounted) return;
-        if (!p) {
+        if (!p?.id) {
           setApiError('Product not found');
           setLoadingApi(false);
           return;
         }
-        fetchedProduct = { ...p, id: p.id ?? p._id };
+        fetchedProduct = p;
         setProduct(fetchedProduct);
         // fetch product list to compute related items
         return productApi.list();
       })
       .then(listRes => {
         if (!mounted) return;
-        const list = Array.isArray(listRes) ? listRes : (listRes.data || []);
-        const relatedList = list
-          .map(p => ({ ...p, id: p.id ?? p._id }))
+        const relatedList = productsFromResponse(listRes)
           .filter(p => fetchedProduct ? (p.id !== fetchedProduct.id && p.category === fetchedProduct.category) : false)
           .slice(0, 4);
         setRelated(relatedList);
@@ -136,18 +129,13 @@ export default function ProductDetails() {
                   −{savings}%
                 </span>
               )}
-              {!imgError ? (
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  onError={() => setImgError(true)}
-                  style={{ width:'100%', height:'100%', objectFit:'cover', transform: imgHov ? 'scale(1.06)' : 'scale(1)', transition: 'transform 0.3s ease' }}
-                />
-              ) : (
-                <div style={{ width:'100%', height:'100%', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  <Leaf size={64} color={C.accent} />
-                </div>
-              )}
+              <img
+                src={imgError ? getEcoPlaceholder(product.name, product.category) : product.image}
+                alt={product.name}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                style={{ width:'100%', height:'100%', objectFit: imgError ? 'contain' : 'cover', transform: imgHov && !imgError ? 'scale(1.06)' : 'scale(1)', transition: 'transform 0.3s ease' }}
+              />
               <div style={{ position:'absolute', bottom:16, right:16, zIndex:2 }}>
                 <EcoRing grade={product.ecoScore} size={60} />
               </div>
@@ -160,7 +148,7 @@ export default function ProductDetails() {
                 onClick={() => setActiveThumb(0)}
                 style={{ flex:1, height:72, borderRadius:12, border:`2px solid ${activeThumb===0?C.primary:C.border}`, overflow:'hidden', cursor:'pointer', transition:'border-color 0.15s' }}
               >
-                <img src={product.image} alt={product.name} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                <img src={imgError ? getEcoPlaceholder(product.name, product.category) : product.image} alt={product.name} style={{ width:'100%', height:'100%', objectFit: imgError ? 'contain' : 'cover' }} />
               </div>
 
               {/* Decorative info thumbs */}
@@ -370,49 +358,6 @@ export default function ProductDetails() {
             </div>
           )}
 
-          {activeTab === 3 && (
-            <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-              <div style={{ display:'flex', gap:20, alignItems:'center', background:C.white, borderRadius:18, padding:'20px 24px', border:`1.5px solid ${C.card}` }}>
-                <div style={{ textAlign:'center', flexShrink:0 }}>
-                  <p style={{ fontFamily:F.h, fontWeight:800, fontSize:48, color:C.text, margin:0, lineHeight:1 }}>{product.rating}</p>
-                  <StarRow rating={product.rating} size={14} />
-                  <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:'4px 0 0' }}>{product.reviews} reviews</p>
-                </div>
-                <div style={{ flex:1 }}>
-                  {[5,4,3,2,1].map(star => {
-                    const pct = star === 5 ? 72 : star === 4 ? 19 : star === 3 ? 6 : star === 2 ? 2 : 1;
-                    return (
-                      <div key={star} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:5 }}>
-                        <span style={{ fontFamily:F.b, fontSize:11, color:C.muted, width:10 }}>{star}</span>
-                        <Star size={11} fill="#f5a623" color="#f5a623" />
-                        <div className="eco-bar" style={{ flex:1, height:6 }}>
-                          <div className="eco-bar-fill" style={{ width:`${pct}%` }} />
-                        </div>
-                        <span style={{ fontFamily:F.b, fontSize:11, color:C.muted, width:28 }}>{pct}%</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              {MOCK_REVIEWS.map((r, i) => (
-                <div key={i} style={{ background:C.white, borderRadius:16, padding:'18px 20px', border:`1.5px solid ${C.card}` }}>
-                  <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
-                    <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                      <div style={{ width:36, height:36, borderRadius:'50%', background:C.light, color:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:F.h, fontWeight:700, fontSize:14 }}>
-                        {r.name[0]}
-                      </div>
-                      <div>
-                        <p style={{ fontFamily:F.b, fontWeight:600, fontSize:13, color:C.text, margin:0 }}>{r.name}</p>
-                        <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{r.loc} · {r.date}</p>
-                      </div>
-                    </div>
-                    <StarRow rating={r.rating} size={11} />
-                  </div>
-                  <p style={{ fontFamily:F.b, fontSize:13, color:'#555', lineHeight:1.7, margin:0 }}>{r.text}</p>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Related Products */}

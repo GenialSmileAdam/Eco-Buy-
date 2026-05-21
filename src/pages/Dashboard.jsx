@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, Heart, Globe, MapPin, Settings, LogOut,
@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { orderApi, authApi } from '../services/api';
-import { ECO_BADGES } from '../utils/constants';
 import { EcoRing } from '../components/common/EcoBadges';
 
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', accent:'#66BB6A', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF' };
@@ -45,7 +44,8 @@ function StatCard({ icon, value, label, sub, color='#2E7D32', bg='#E8F5E9' }) {
 function CarbonChart({ data = [] }) {
   const [active, setActive] = useState(null);
   const chart = data.length ? data : [{ month: 'Jan', saved: 0 }];
-  const max = Math.max(...chart.map(d => d.saved));
+  const max = Math.max(1, ...chart.map(d => d.saved));
+  const total = chart.reduce((sum, item) => sum + item.saved, 0).toFixed(2);
   return (
     <div style={{ background:C.white, borderRadius:18, padding:'22px', border:`1.5px solid ${C.card}`, boxShadow:'0 2px 12px rgba(46,125,50,0.06)' }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
@@ -53,7 +53,7 @@ function CarbonChart({ data = [] }) {
           <p style={{ fontFamily:F.b, fontWeight:700, fontSize:15, color:C.text, margin:'0 0 2px' }}>Carbon Savings</p>
           <p style={{ fontFamily:F.b, fontSize:12, color:C.muted, margin:0 }}>Monthly CO₂ saved (kg)</p>
         </div>
-        <span style={{ fontFamily:F.h, fontWeight:800, fontSize:22, color:C.primary }}>18.6 kg total</span>
+        <span style={{ fontFamily:F.h, fontWeight:800, fontSize:22, color:C.primary }}>{total} kg total</span>
       </div>
       <div style={{ display:'flex', gap:10, alignItems:'flex-end', height:120 }}>
         {chart.map((d,i)=>(
@@ -77,9 +77,9 @@ export default function Dashboard() {
   const [carbonChart, setCarbonChart] = useState([]);
 
   useEffect(() => { if (!localUser) navigate('/login'); }, [localUser, navigate]);
-  if (!localUser) return null;
 
   useEffect(() => {
+    if (!localUser) return;
     let mounted = true;
     // refresh profile
     authApi.profile()
@@ -108,7 +108,23 @@ export default function Dashboard() {
       .catch(() => {});
 
     return () => { mounted = false; };
-  }, []);
+  }, [localUser]);
+
+  if (!localUser) return null;
+
+  const computedBadges = (() => {
+    const totalOrders = orders.length;
+    const totalCO2 = orders.reduce((s,o) => s + (o.totalCarbonFootprint || 0), 0);
+    const totalSpend = orders.reduce((s,o) => s + (o.totalPrice || 0), 0);
+    return [
+      { id:1, name:'First Eco Order', icon:'Sprout',   earned: totalOrders >= 1 },
+      { id:2, name:'Carbon Hero',     icon:'Trophy',   earned: totalCO2 >= 10 },
+      { id:3, name:'Zero Plastic',    icon:'Recycle',  earned: totalOrders >= 1 },
+      { id:4, name:'Tree Planter',    icon:'TreePine', earned: totalOrders >= 3 },
+      { id:5, name:'Eco Veteran',     icon:'Globe',    earned: totalOrders >= 5 },
+      { id:6, name:'Green Champion',  icon:'Medal',    earned: totalSpend >= 50000 },
+    ];
+  })();
 
   return (
     <div style={{ background:C.bg, minHeight:'100vh' }}>
@@ -161,7 +177,7 @@ export default function Dashboard() {
             <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:14 }}>
               <StatCard icon={<Wind size={20}/>} value={`${orders.reduce((s,o)=>s+(o.totalCarbonFootprint||0),0).toFixed(2)} kg`} label="CO₂ Saved" sub="This account" />
               <StatCard icon={<Package size={20}/>} value={orders.length} label="Orders Completed" sub="Total" color="#1565C0" bg="#E3F2FD" />
-              <StatCard icon={<Trophy size={20}/>} value={ECO_BADGES.filter(b=>b.earned).length} label="Eco Badges" sub="Earned" color="#F57F17" bg="#FFF8E1" />
+              <StatCard icon={<Trophy size={20}/>} value={computedBadges.filter(b=>b.earned).length} label="Eco Badges" sub="Earned" color="#F57F17" bg="#FFF8E1" />
               <StatCard icon={<Wallet size={20}/>} value={`₦${orders.reduce((s,o)=>s+(o.totalPrice||0),0).toLocaleString('en-IN')}`} label="Spent on Eco Products" sub="Total" />
             </div>
 
@@ -184,10 +200,10 @@ export default function Dashboard() {
                   <Trophy size={16} color={C.primary} />
                   <p style={{ fontFamily:F.b, fontWeight:700, fontSize:15, color:C.text, margin:0 }}>Eco Badges</p>
                 </div>
-                <span style={{ fontFamily:F.b, fontSize:11, color:C.muted }}>{ECO_BADGES.filter(b=>b.earned).length}/{ECO_BADGES.length} earned</span>
+                <span style={{ fontFamily:F.b, fontSize:11, color:C.muted }}>{computedBadges.filter(b=>b.earned).length}/{computedBadges.length} earned</span>
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(6,1fr)', gap:10 }}>
-                {ECO_BADGES.map(badge => (
+                {computedBadges.map(badge => (
                   <div key={badge.id} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:6, padding:'12px 6px', borderRadius:12, background:badge.earned?C.light:C.bg, border:`1.5px solid ${badge.earned?C.accent:C.border}`, opacity:badge.earned?1:0.5, transition:'all 0.15s' }}>
                     <BadgeIcon name={badge.icon} size={24} color={badge.earned ? C.primary : C.muted} />
                     <p style={{ fontFamily:F.b, fontSize:9, fontWeight:600, color:badge.earned?C.primary:C.muted, textAlign:'center', margin:0, lineHeight:1.3 }}>{badge.name}</p>

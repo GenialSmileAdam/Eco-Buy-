@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShoppingCart, Heart, Check } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { EcoScoreBadge, CarbonBadge, SavingChip, StarRow } from '../common/EcoBadges';
+import { getEcoPlaceholder } from '../../utils/productMapper';
 
 // ProductCard — shown in grid and list views across the site.
 // It uses real product photos (from Unsplash) instead of emojis.
@@ -69,27 +70,18 @@ export default function ProductCard({ product, delay = 0 }) {
             <Heart size={13} fill={wished ? '#E53935' : 'none'} stroke={wished ? '#E53935' : '#999'} />
           </button>
 
-          {/* Actual product photo — falls back to a colored box if image errors */}
-          {!imgError ? (
-            <img
-              src={product.image}
-              alt={product.name}
-              referrerPolicy="no-referrer"
-              crossOrigin="anonymous"
-              onError={() => setImgError(true)}
-              style={{
-                width: '100%', height: '100%',
-                objectFit: 'cover',
-                transition: 'transform 0.3s ease',
-              }}
-              // Zoom on hover via CSS class on parent — handled by card-hover
-            />
-          ) : (
-            // Fallback if Unsplash image fails to load
-            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(145deg,#F1F8E9,#F8F7F2)', fontSize: 52 }}>
-              🌿
-            </div>
-          )}
+          {/* Actual product photo — falls back to a category SVG placeholder if image errors */}
+          <img
+            src={imgError ? getEcoPlaceholder(product.name, product.category) : product.image}
+            alt={product.name}
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            style={{
+              width: '100%', height: '100%',
+              objectFit: imgError ? 'contain' : 'cover',
+              transition: 'transform 0.3s ease',
+            }}
+          />
         </div>
 
         {/* ── Product Info ── */}

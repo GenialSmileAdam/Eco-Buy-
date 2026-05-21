@@ -2,14 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, X, Check, Shield } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { PRODUCTS } from '../data/products';
+import { productApi } from '../services/api';
+import { productsFromResponse, getEcoPlaceholder } from '../utils/productMapper';
 import { PROMO_CODES } from '../utils/constants';
 import { EcoScoreBadge, CarbonBadge } from '../components/common/EcoBadges';
 
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', accent:'#66BB6A', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF', danger:'#EF5350', warn:'#F57F17' };
 const F = { h:"'Playfair Display',serif", b:"'DM Sans',sans-serif" };
-
-const SUGGESTED_IDS = [4, 6, 18, 19];
 
 function AnimNum({ value, prefix='₦', decimals=0 }) {
   const [d,setD] = useState(value);
@@ -30,16 +29,27 @@ export default function Cart() {
   const [promoOk,      setPromoOk]      = useState(false);
   const [removing,     setRemoving]     = useState(null);
   const [barFill,      setBarFill]      = useState(false);
+  const [suggested,    setSuggested]    = useState([]);
 
   useEffect(() => { setTimeout(()=>setBarFill(true), 400); }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    productApi.list()
+      .then((res) => {
+        if (!mounted) return;
+        const cartIds = new Set(items.map((item) => item.id));
+        setSuggested(productsFromResponse(res).filter((product) => !cartIds.has(product.id)).slice(0, 4));
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [items]);
 
   const discountAmt   = appliedPromo ? Math.round(subtotal*appliedPromo.discount) : 0;
   const total         = subtotal + shipping + ecoFee - discountAmt;
   const co2Saved      = parseFloat((totalCO2*3.2).toFixed(2));
   const ecoScore      = totalCO2<1?'A+':totalCO2<2?'A':'B';
   const itemCount     = items.reduce((a,i)=>a+i.qty,0);
-
-  const suggested = PRODUCTS.filter(p => SUGGESTED_IDS.includes(p.id) && !items.some(i=>i.id===p.id));
 
   const handleRemove = (id) => {
     setRemoving(id);
@@ -133,7 +143,7 @@ export default function Cart() {
               <div key={item.id} style={{ background:C.white, borderRadius:18, border:`1.5px solid ${C.card}`, boxShadow:'0 2px 10px rgba(46,125,50,0.04)', padding:'13px 16px', display:'grid', gridTemplateColumns:'2fr .65fr .7fr .65fr 30px', gap:10, alignItems:'center', opacity:removing===item.id?0:1, transform:removing===item.id?'translateX(16px)':'none', transition:'all 0.3s', animationFillMode:'both' }}>
                 <div style={{ display:'flex', gap:12, alignItems:'center' }}>
                 <div style={{ width:64, height:64, borderRadius:14, overflow:'hidden', flexShrink:0 }}>
-                <img src={item.image} alt={item.name} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                <img src={item.image || getEcoPlaceholder(item.name, item.category)} alt={item.name} onError={e=>{ e.target.onerror=null; e.target.src=getEcoPlaceholder(item.name, item.category); }} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
                 </div>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:'flex', gap:3, marginBottom:4, flexWrap:'wrap' }}>
@@ -144,7 +154,7 @@ export default function Cart() {
                     <p style={{ fontFamily:F.b, fontSize:10, color:C.muted, margin:0 }}>{item.variant||item.tag}</p>
                   </div>
                 </div>
-                <div style={{ textAlign:'center' }}><span style={{ fontFamily:F.h, fontWeight:700, fontSize:14, color:C.text }}>₦{item.price}</span></div>
+                <div style={{ textAlign:'center' }}><span style={{ fontFamily:F.h, fontWeight:700, fontSize:14, color:C.text }}>₦{Number(item.price).toLocaleString()}</span></div>
                 <div style={{ display:'flex', alignItems:'center', justifyContent:'center' }}>
                   <div style={{ display:'flex', alignItems:'center', background:C.bg, border:`1px solid ${C.border}`, borderRadius:9, overflow:'hidden' }}>
                     <button onClick={()=>updateQty(item.id,item.qty-1)} style={{ width:27, height:27, border:'none', background:'transparent', cursor:'pointer', fontSize:15, color:C.muted, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center' }}>−</button>
@@ -170,13 +180,13 @@ export default function Cart() {
                   {suggested.slice(0,4).map(p=>(
                     <div key={p.id} style={{ background:C.white, borderRadius:14, overflow:'hidden', border:`1.5px solid ${C.card}`, boxShadow:'0 2px 8px rgba(46,125,50,0.05)' }}>
                       <div style={{ height:80, overflow:'hidden', borderRadius:'12px 12px 0 0' }}>
-                      <img src={p.image} alt={p.name} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                      <img src={p.image || getEcoPlaceholder(p.name, p.category)} alt={p.name} onError={e=>{ e.target.onerror=null; e.target.src=getEcoPlaceholder(p.name, p.category); }} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
                       </div>
                       <div style={{ padding:'9px 11px' }}>
                         <EcoScoreBadge grade={p.ecoScore}/>
                         <p style={{ fontFamily:F.b, fontWeight:600, fontSize:11, color:C.text, margin:'5px 0 6px' }}>{p.name}</p>
                         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-                          <span style={{ fontFamily:F.h, fontWeight:700, fontSize:13, color:C.text }}>₦{p.price}</span>
+                          <span style={{ fontFamily:F.h, fontWeight:700, fontSize:13, color:C.text }}>₦{Number(p.price).toLocaleString()}</span>
                           <button onClick={()=>addToCart(p)} style={{ padding:'3px 9px', borderRadius:99, border:'none', cursor:'pointer', background:isInCart(p.id)?C.primary:C.light, color:isInCart(p.id)?'#fff':C.primary, fontFamily:F.b, fontSize:9, fontWeight:700 }}>
                             {isInCart(p.id)?'✓':'+Add'}
                           </button>
@@ -258,7 +268,7 @@ export default function Cart() {
                 <span style={{ fontFamily:F.h, fontWeight:800, fontSize:22, color:C.text }}><AnimNum value={total}/></span>
               </div>
 
-              <p style={{ fontFamily:F.b, fontSize:10, color:C.muted, margin:'0 0 12px' }}>Incl. taxes · All prices in INR</p>
+              <p style={{ fontFamily:F.b, fontSize:10, color:C.muted, margin:'0 0 12px' }}>Incl. taxes · All prices in Naira (₦)</p>
 
               {/* Carbon */}
               <div style={{ background:C.light, borderRadius:12, padding:'10px 13px', marginBottom:14 }}>

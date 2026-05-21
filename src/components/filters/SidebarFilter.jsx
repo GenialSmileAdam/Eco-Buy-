@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { ChevronUp, ChevronDown, Filter, Check, X } from 'lucide-react';
 import { ECO_GRADES } from '../../utils/constants';
-import { PRODUCTS } from '../../data/products';
 
-const CATEGORIES = ['Kitchen', 'Personal Care', 'Home & Living', 'Accessories', 'Stationery'];
 const ECO_SCORES = ['A+', 'A', 'B', 'C'];
-const MATERIALS  = ['Bamboo', 'Cotton', 'Recycled', 'Natural', 'Wood', 'Linen', 'Cork', 'Hemp'];
 
 const S = { primary:'#2E7D32', light:'#E8F5E9', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', bg:'#F8F7F2', card:'#F0F0E8' };
 const F = { h:"'Playfair Display',serif", b:"'DM Sans',sans-serif" };
@@ -30,16 +27,18 @@ function Checkbox({ checked, color, onChange }) {
   );
 }
 
-export default function SidebarFilter({ filters, setFilters }) {
+export default function SidebarFilter({ filters, setFilters, products = [] }) {
   const [open, setOpen] = useState({ category:true, ecoScore:true, carbon:true, price:true, material:false, special:true });
   const toggle = (id) => setOpen(p => ({ ...p, [id]: !p[id] }));
   const toggleArr = (field, val) => setFilters(p => ({ ...p, [field]: p[field].includes(val) ? p[field].filter(x=>x!==val) : [...p[field], val] }));
-  const clearAll = () => setFilters({ categories:[], ecoScores:[], materials:[], priceRange:[0,55000], maxCO2:1.5, newOnly:false, bestsellerOnly:false });
+  const clearAll = () => setFilters({ categories:[], ecoScores:[], materials:[], priceRange:[0,60000], maxCO2:120, newOnly:false, bestsellerOnly:false });
+  const categories = [...new Set(products.map((product) => product.category).filter(Boolean))].sort();
+  const materials = [...new Set(products.map((product) => product.material).filter(Boolean))].sort();
 
   const activeCount = [
     filters.categories.length, filters.ecoScores.length, filters.materials.length,
     filters.newOnly?1:0, filters.bestsellerOnly?1:0,
-    filters.priceRange[1]<3000?1:0, filters.maxCO2<1.5?1:0,
+    filters.priceRange[1]<60000?1:0, filters.maxCO2<120?1:0,
   ].reduce((a,b)=>a+b,0);
 
   return (
@@ -61,13 +60,13 @@ export default function SidebarFilter({ filters, setFilters }) {
       {/* Categories */}
       <Section label="Categories" id="category" open={open.category} onToggle={toggle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          {CATEGORIES.map(cat => {
-            const count = PRODUCTS.filter(p => p.category === cat).length;
+          {categories.map(cat => {
+            const count = products.filter(p => p.category === cat).length;
             const checked = filters.categories.includes(cat);
             return (
-              <label key={cat} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+              <label key={cat} onClick={() => toggleArr('categories', cat)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Checkbox checked={checked} onChange={() => toggleArr('categories', cat)} />
+                  <Checkbox checked={checked} onChange={() => {}} />
                   <span style={{ fontFamily: F.b, fontSize: 12, color: '#555' }}>{cat}</span>
                 </div>
                 <span style={{ fontFamily: F.b, fontSize: 10, color: S.muted, background: S.bg, padding: '1px 6px', borderRadius: 99 }}>{count}</span>
@@ -98,8 +97,8 @@ export default function SidebarFilter({ filters, setFilters }) {
       {/* Carbon */}
       <Section label="Carbon Emission" id="carbon" open={open.carbon} onToggle={toggle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {[{ label:'Low (0–0.3 kg)', max:0.3 }, { label:'Medium (0.3–0.7 kg)', max:0.7 }, { label:'High (0.7+ kg)', max:1.5 }].map(opt => (
-            <label key={opt.label} onClick={() => setFilters(p => ({ ...p, maxCO2: filters.maxCO2===opt.max ? 1.5 : opt.max }))} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          {[{ label:'Low (≤20 kg)', max:20 }, { label:'Medium (≤50 kg)', max:50 }, { label:'All labels', max:120 }].map(opt => (
+            <label key={opt.label} onClick={() => setFilters(p => ({ ...p, maxCO2: p.maxCO2===opt.max ? 120 : opt.max }))} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <div style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${filters.maxCO2===opt.max ? S.primary : '#CCC'}`, background: filters.maxCO2===opt.max ? S.primary : 'transparent', flexShrink: 0 }} />
               <span style={{ fontFamily: F.b, fontSize: 11, color: '#555' }}>{opt.label}</span>
             </label>
@@ -114,12 +113,12 @@ export default function SidebarFilter({ filters, setFilters }) {
             <span style={{ fontFamily: F.b, fontSize: 11, color: '#555' }}>₦0</span>
             <span style={{ fontFamily: F.b, fontSize: 11, color: '#555', fontWeight: 600 }}>₦{filters.priceRange[1]}</span>
           </div>
-          <input type="range" min={0} max={55000} step={50} value={filters.priceRange[1]}
+          <input type="range" min={0} max={60000} step={500} value={filters.priceRange[1]}
             onChange={e => setFilters(p => ({ ...p, priceRange:[0, +e.target.value] }))}
             style={{ width: '100%', accentColor: S.primary, cursor: 'pointer' }}
           />
           <div style={{ display: 'flex', gap: 5 }}>
-          {[5000,10000,25000,55000].map(v => (
+          {[5000,10000,25000,60000].map(v => (
               <button key={v} onClick={() => setFilters(p => ({ ...p, priceRange:[0,v] }))} style={{ flex:1, padding:'3px 0', borderRadius:6, border:`1px solid ${S.border}`, background: filters.priceRange[1]===v ? S.primary : S.bg, color: filters.priceRange[1]===v ? '#fff' : S.muted, fontFamily:F.b, fontSize:9, fontWeight:600, cursor:'pointer' }}>
                 ₦{v>=1000?`${v/1000}k`:v}
               </button>
@@ -131,7 +130,7 @@ export default function SidebarFilter({ filters, setFilters }) {
       {/* Materials */}
       <Section label="Material" id="material" open={open.material} onToggle={toggle}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {MATERIALS.map(mat => {
+          {materials.map(mat => {
             const checked = filters.materials.includes(mat);
             return (
               <button key={mat} onClick={() => toggleArr('materials', mat)} style={{ padding:'4px 10px', borderRadius:99, border:`1px solid ${checked?S.primary:S.border}`, background:checked?S.light:S.bg, color:checked?S.primary:S.muted, fontFamily:F.b, fontSize:10, fontWeight:500, cursor:'pointer', transition:'all 0.15s' }}>

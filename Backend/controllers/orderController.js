@@ -98,9 +98,11 @@ const getOrderById = async (req, res, next) => {
 
 const getMyOrders = async (req, res, next) => {
   try {
-    const orders = await Order.find({ user: req.user._id }).sort({
-      createdAt: -1,
-    });
+    const orders = await Order.find({ user: req.user._id })
+      .populate("products.product", "name image sustainabilityScore carbonLabel carbonFootprint")
+      .sort({
+        createdAt: -1,
+      });
     res.json({ success: true, count: orders.length, orders });
   } catch (error) {
     next(error);

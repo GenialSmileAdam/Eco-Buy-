@@ -1,14 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, TrendingDown, Check, Globe, ChevronRight, Wind, Package, Heart, Recycle, ShieldCheck, BarChart2, Award, Users, RefreshCw, PackageCheck, Star } from 'lucide-react';
+import { ArrowRight, TrendingDown, Check, Globe, ChevronRight, Wind, Package, Heart, Recycle, ShieldCheck, BarChart2, Award, Users, RefreshCw, PackageCheck } from 'lucide-react';
 import ProductCard from '../components/product/ProductCard';
 import { EcoScoreBadge } from '../components/common/EcoBadges';
-import { PRODUCTS, TESTIMONIALS, SITE_STATS, HOW_IT_WORKS } from '../data/products';
+import { productApi } from '../services/api';
+import { productsFromResponse } from '../utils/productMapper';
 import { CATEGORY_META, ECO_GRADES } from '../utils/constants';
 
 // Colour / Font shortcuts used throughout this file
 const C = { primary:'#2E7D32', dark:'#1B5E20', light:'#E8F5E9', accent:'#66BB6A', text:'#1B1B1B', muted:'#6B7280', border:'#E8E8E0', card:'#F0F0E8', bg:'#F8F7F2', white:'#FFFFFF' };
 const F = { h:"'Playfair Display',serif", b:"'DM Sans',sans-serif" };
+
+const HOW_IT_WORKS = [
+  { step:'01', title:'Sustainable Sourcing', color:'#E8F5E9', iconColor:'#2E7D32', desc:'Products are created by eco-conscious sellers and stored in the marketplace catalog with material and shipping metadata.' },
+  { step:'02', title:'Carbon Assessment', color:'#E3F2FD', iconColor:'#1565C0', desc:'The backend calculates manufacturing emissions, shipping emissions, carbon label, and sustainability score for every product.' },
+  { step:'03', title:'Shop With Context', color:'#FFF8E1', iconColor:'#F57F17', desc:'Customers compare products by category, price, material, carbon label, and sustainability score before ordering.' },
+];
 
 // Simple hook — fires when an element enters the viewport, triggers animations
 function useInView(threshold = 0.12) {
@@ -23,7 +30,16 @@ function useInView(threshold = 0.12) {
 }
 
 // ── HERO SECTION ─────────────────────────────────────────────────────────────
-function Hero() {
+function Hero({ products }) {
+  const totalCarbon = products.reduce((total, product) => total + product.co2, 0);
+  const categories = new Set(products.map((product) => product.category)).size;
+  const siteStats = [
+    { value:`${totalCarbon.toFixed(1)} kg`, label:'Catalog CO2 Tracked' },
+    { value:`${products.length}+`, label:'Eco Products' },
+    { value:`${categories}`, label:'Categories' },
+    { value:'100%', label:'Carbon Labelled' },
+  ];
+
   return (
     <section style={{ background: C.bg, position: 'relative', overflow: 'hidden', paddingBottom: 0 }}>
       {/* Background decorative blobs */}
@@ -100,7 +116,7 @@ function Hero() {
       {/* Stats bar */}
       <div className="page-section" style={{ padding:'0 24px 56px' }}>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', background:C.white, borderRadius:20, overflow:'hidden', boxShadow:'0 4px 24px rgba(0,0,0,0.06)', border:`1px solid ${C.card}` }}>
-          {SITE_STATS.map((s, i) => {
+          {siteStats.map((s, i) => {
             const icons = [
               <Wind size={22} color={C.primary} />,
               <Package size={22} color={C.primary} />,
@@ -130,8 +146,12 @@ const CATEGORY_IMAGES = {
   'Stationery':    'https://i.pinimg.com/736x/f9/c5/b3/f9c5b3c5267a892ece4227e696ee2a37.jpg',
 };
 
-function Categories() {
+function Categories({ products }) {
   const [ref, visible] = useInView();
+  const categoryNames = Object.keys(CATEGORY_META).filter((name) =>
+    products.some((product) => product.category === name)
+  );
+
   return (
     <section id="categories" style={{ background:C.white, padding:'64px 24px' }}>
       <div className="page-section" ref={ref}>
@@ -145,8 +165,8 @@ function Categories() {
           </Link>
         </div>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(5,1fr)', gap:16 }}>
-          {Object.entries(CATEGORY_META).map(([name, meta], i) => (
-            <Link key={name} to="/shop" style={{ textDecoration:'none' }}>
+          {categoryNames.map((name, i) => (
+            <Link key={name} to="/shop" state={{ category: name }} style={{ textDecoration:'none' }}>
               <div
                 className="card-hover"
                 style={{ borderRadius:20, overflow:'hidden', background:C.bg, border:`1.5px solid ${C.card}`, opacity:visible?1:0, transform:visible?'translateY(0)':'translateY(20px)', transition:`all 0.55s ease ${i*60}ms`, cursor:'pointer' }}
@@ -164,7 +184,7 @@ function Categories() {
                 {/* Label */}
                 <div style={{ padding:'12px 16px', textAlign:'center' }}>
                   <p style={{ fontFamily:F.b, fontWeight:700, fontSize:14, color:C.text, margin:'0 0 2px' }}>{name}</p>
-                  <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{PRODUCTS.filter(p => p.category === name).length}+ Items</p>
+                  <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{products.filter(p => p.category === name).length}+ Items</p>
                 </div>
               </div>
             </Link>
@@ -176,10 +196,10 @@ function Categories() {
 }
 
 // ── FEATURED PRODUCTS ─────────────────────────────────────────────────────────
-function FeaturedProducts() {
+function FeaturedProducts({ products, loading }) {
   const [tab, setTab] = useState('All');
   const tabs = ['All', 'Kitchen', 'Personal Care', 'Home & Living'];
-  const filtered = tab === 'All' ? PRODUCTS.slice(0, 8) : PRODUCTS.filter(p => p.category === tab).slice(0, 8);
+  const filtered = tab === 'All' ? products.slice(0, 8) : products.filter(p => p.category === tab).slice(0, 8);
 
   return (
     <section style={{ background:C.bg, padding:'72px 0' }}>
@@ -204,9 +224,13 @@ function FeaturedProducts() {
         </div>
 
         {/* Product grid */}
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:18 }}>
-          {filtered.map((p, i) => <ProductCard key={p.id} product={p} delay={i * 40} />)}
-        </div>
+        {loading ? (
+          <div style={{ padding: 32, textAlign: 'center', fontFamily:F.b, color:C.muted }}>Loading products...</div>
+        ) : (
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))', gap:18 }}>
+            {filtered.map((p, i) => <ProductCard key={p.id} product={p} delay={i * 40} />)}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -319,40 +343,6 @@ function About() {
   );
 }
 
-// ── TESTIMONIALS ──────────────────────────────────────────────────────────────
-function Testimonials() {
-  const [ref, visible] = useInView();
-  return (
-    <section style={{ background:C.white, padding:'72px 24px' }}>
-      <div className="page-section" ref={ref}>
-        <div style={{ textAlign:'center', marginBottom:48 }}>
-          <p className="section-label" style={{ marginBottom:8 }}>Community</p>
-          <h2 style={{ fontFamily:F.h, fontWeight:800, fontSize:'clamp(20px,3vw,32px)', color:C.text }}>What Nigerian Eco Shoppers Say</h2>
-        </div>
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:20 }}>
-          {TESTIMONIALS.map((t, i) => (
-            <div key={t.id} style={{ background:C.bg, borderRadius:22, padding:28, border:`1.5px solid ${C.card}`, display:'flex', flexDirection:'column', gap:14, opacity:visible?1:0, transform:visible?'translateY(0)':'translateY(24px)', transition:`all 0.55s ease ${i*120}ms` }}>
-              <div style={{ display:'flex', gap:3 }}>{[1,2,3,4,5].map(s => <Star key={s} size={13} color="#F59E0B" fill="#F59E0B" />)}</div>
-              <p style={{ fontFamily:F.b, fontSize:13, color:'#555', lineHeight:1.75, flex:1 }}>"{t.text}"</p>
-              <div style={{ display:'inline-flex', alignItems:'center', gap:5, background:C.light, borderRadius:8, padding:'5px 10px', width:'fit-content' }}>
-                <span style={{ fontSize:11 }}>🌿</span>
-                <span style={{ fontFamily:F.b, fontSize:11, fontWeight:600, color:C.primary }}>Saved {t.savedCO2} CO₂</span>
-              </div>
-              <div style={{ display:'flex', alignItems:'center', gap:10, paddingTop:4, borderTop:`1px solid ${C.card}` }}>
-                <div style={{ width:38, height:38, borderRadius:'50%', background:t.avatarBg, color:t.avatarColor, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:F.h, fontWeight:700, fontSize:15 }}>{t.avatar}</div>
-                <div>
-                  <p style={{ fontFamily:F.b, fontWeight:600, fontSize:13, color:C.text, margin:0 }}>{t.name}</p>
-                  <p style={{ fontFamily:F.b, fontSize:11, color:C.muted, margin:0 }}>{t.location}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 // ── CTA BANNER ────────────────────────────────────────────────────────────────
 function CTABanner() {
   return (
@@ -381,14 +371,32 @@ function CTABanner() {
 
 // ── PAGE EXPORT ───────────────────────────────────────────────────────────────
 export default function Home() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    productApi.list()
+      .then((res) => {
+        if (!mounted) return;
+        setProducts(productsFromResponse(res));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setProducts([]);
+        setLoading(false);
+      });
+    return () => { mounted = false; };
+  }, []);
+
   return (
     <div>
-      <Hero />
-      <Categories />
-      <FeaturedProducts />
+      <Hero products={products} />
+      <Categories products={products} />
+      <FeaturedProducts products={products} loading={loading} />
       <HowItWorks />
       <About />
-      <Testimonials />
       <CTABanner />
     </div>
   );
